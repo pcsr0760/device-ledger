@@ -725,18 +725,13 @@
     ok(titleText().indexOf("全部设备") >= 0);
   });
 
-  T("P3-17", "分组搜索可过滤树节点", function () {
+  T("P3-17", "分组区不提供搜索框，所有分组直接展示", function () {
     seedFour();
     go("manage");
-    var gs = document.querySelector("[data-mg-group-search]");
-    gs.value = "技术";
-    gs.dispatchEvent(new Event("input", { bubbles: true }));
-    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 1, "只保留命中的分部");
+    eq(document.querySelector("[data-mg-group-search]"), null, "不应再有搜索分组输入框");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 2, "所有分部都应显示");
     ok(document.querySelector("#nav-manage-sub").textContent.indexOf("技术部") >= 0);
-    ok(document.querySelector("#nav-manage-sub").textContent.indexOf("行政部") < 0);
-    gs.value = "";
-    gs.dispatchEvent(new Event("input", { bubbles: true }));
-    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 2);
+    ok(document.querySelector("#nav-manage-sub").textContent.indexOf("行政部") >= 0);
   });
 
   T("P3-18", "刷新按钮保留当前分组", function () {

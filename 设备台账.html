@@ -46,8 +46,7 @@ a{color:inherit;text-decoration:none}
 .nav-parent.open .nav-chev{transform:rotate(180deg)}
 .nav-sub{display:flex;flex-direction:column;gap:1px;padding:0 0 6px 6px}
 .nav-sub[hidden]{display:none!important}
-.nav-sub-head{padding:4px 4px 6px;display:flex;flex-direction:column;gap:6px}
-.nav-search{height:28px!important;font-size:12.5px!important;padding:0 8px!important;border-radius:7px!important}
+.nav-sub-head{padding:2px 4px 4px;display:flex;justify-content:flex-end}
 .nav-sub .gt-node,.nav-sub .gt-row{font-size:13px;padding:5px 7px;border-radius:6px;gap:6px}
 .nav-sub .gt-children{margin-left:6px;padding-left:4px}
 .nav-sub .gt-count{font-size:11.5px}
@@ -773,7 +772,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     pendingFocus: null,
     focusDivision: "",
     manageNode: "all",
-    groupQuery: "",
     draft: null,
     draftDirty: false
   };
@@ -807,8 +805,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (open) {
       sub.innerHTML =
         '<div class="nav-sub-head">' +
-        '<input class="input nav-search" data-mg-group-search placeholder="搜索分组" value="' + escapeHtml(ui.groupQuery) + '">' +
-        '<button class="btn btn-sm btn-ghost" data-act="manage-expand" style="align-self:flex-end;padding:0 6px">' +
+        '<button class="btn btn-sm btn-ghost" data-act="manage-expand" style="padding:0 6px">' +
         (anyCollapsedNow() ? "全部展开" : "全部折叠") + "</button></div>" +
         '<div id="nav-tree-box">' + manageTreeHTML() + "</div>";
     }
@@ -1982,15 +1979,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function manageTreeHTML() {
     var groups = groupDevices(state.devices, state.fields, state.prefs.sort);
     var c = state.prefs.collapsed || {};
-    var q = norm(ui.groupQuery);
     var html = '<div class="gt-node' + ((ui.manageNode || "all") === "all" ? " selected" : "") +
       '" data-act="pick-node" data-node="all">' +
       '<span class="gt-label">全部设备</span><span class="gt-count">' + state.devices.length + "</span></div>";
     groups.forEach(function (g) {
       var divName = g.name || "未分类分部";
-      var divMatch = !q || norm(divName).indexOf(q) >= 0;
-      var depts = g.deptList.filter(function (sg) { return !q || norm(sg.name || "未分类部门").indexOf(q) >= 0; });
-      if (!divMatch && !depts.length) return;
+      var depts = g.deptList;
       var nodeKey = "div:" + g.key;
       html += '<div class="gt-div' + (c[g.key] ? " collapsed" : "") + '">' +
         '<div class="gt-row gt-div-row' + ((ui.manageNode || "") === nodeKey ? " selected" : "") +
@@ -2290,13 +2284,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   ACTION_HANDLERS["home-add"] = function () { navigate("register"); };
   ACTION_HANDLERS["home-clear"] = function () { clearHomeSearch(); };
   ACTION_HANDLERS["goto-division"] = function (el) { gotoDivision(el.getAttribute("data-key")); };
-
-  document.addEventListener("input", function (e) {
-    if (e.target && e.target.getAttribute && e.target.getAttribute("data-mg-group-search") !== null) {
-      ui.groupQuery = e.target.value;
-      renderManageTree();
-    }
-  });
 
   document.addEventListener("input", function (e) {
     if (e.target && e.target.id === "home-search") {
@@ -2666,7 +2653,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ui.dirty = false;
       ui.focusDivision = "";
       ui.manageNode = "all";
-      ui.groupQuery = "";
       ui.draft = null;
       ui.draftDirty = false;
       seedDefaultsIfNeeded(store);
