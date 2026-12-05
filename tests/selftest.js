@@ -478,7 +478,7 @@
     L.ops.addDevice({ name: "电脑D", user: "赵六", ip: "10.0.0.4", dept: "市场部", division: "分公司A" });
   }
   function treeNode(label) {
-    var els = document.querySelectorAll("#manage-tree .gt-node, #manage-tree .gt-row");
+    var els = document.querySelectorAll("#nav-manage-sub .gt-node, #nav-manage-sub .gt-row");
     for (var i = 0; i < els.length; i++) {
       var l = els[i].querySelector(".gt-label");
       if (l && l.textContent === label) return els[i];
@@ -517,7 +517,7 @@
     seedFour();
     go("manage");
     ok(!!treeNode("全部设备"), "应有全部设备节点");
-    eq(document.querySelectorAll("#manage-tree .gt-div-row").length, 2, "应有 2 个分部节点");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 2, "应有 2 个分部节点");
     eq(tableRows().length, 4, "默认显示全部设备");
     ok(titleText().indexOf("全部设备") >= 0);
     ok(titleText().indexOf("共 4 台") >= 0);
@@ -533,7 +533,7 @@
     seedFour();
     L.ops.addDevice({ name: "散机E", dept: "行政部" });
     go("manage");
-    var labels = document.querySelectorAll("#manage-tree .gt-div-row .gt-label");
+    var labels = document.querySelectorAll("#nav-manage-sub .gt-div-row .gt-label");
     eq(labels[labels.length - 1].textContent, "未分类分部");
     pickNode("未分类分部");
     eq(tableRows().length, 1);
@@ -565,10 +565,10 @@
     seedFour();
     go("manage");
     clickAct("manage-expand");
-    eq(document.querySelectorAll("#manage-tree .gt-div.collapsed").length, 2, "应全部折叠");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div.collapsed").length, 2, "应全部折叠");
     ok(document.querySelector('[data-act="manage-expand"]').textContent === "全部展开");
     clickAct("manage-expand");
-    eq(document.querySelectorAll("#manage-tree .gt-div.collapsed").length, 0, "应全部展开");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div.collapsed").length, 0, "应全部展开");
   });
 
   T("P3-06", "排序可按名称与最近更新切换", function () {
@@ -598,7 +598,7 @@
     f.value = "打印机";
     f.dispatchEvent(new Event("input", { bubbles: true }));
     eq(tableRows().length, 2);
-    eq(document.querySelectorAll("#manage-tree .gt-div-row").length, 2, "树结构不应被筛选影响");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 2, "树结构不应被筛选影响");
     ok(titleText().indexOf("筛选出 2 台") >= 0);
     f.value = "不存在的关键词";
     f.dispatchEvent(new Event("input", { bubbles: true }));
@@ -669,7 +669,7 @@
     rowByName("唯一设备").click();
     document.querySelector(".drawer [data-act='device-delete']").click();
     document.querySelector('[data-modal-action="ok"]').click();
-    eq(document.querySelectorAll("#manage-tree .gt-div").length, 0, "空分组应消失");
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div").length, 0, "空分组应消失");
     ok(document.querySelector(".empty-title"), "应显示空状态");
   });
 
@@ -731,12 +731,12 @@
     var gs = document.querySelector("[data-mg-group-search]");
     gs.value = "技术";
     gs.dispatchEvent(new Event("input", { bubbles: true }));
-    eq(document.querySelectorAll("#manage-tree .gt-div-row").length, 1, "只保留命中的分部");
-    ok(document.querySelector("#manage-tree").textContent.indexOf("技术部") >= 0);
-    ok(document.querySelector("#manage-tree").textContent.indexOf("行政部") < 0);
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 1, "只保留命中的分部");
+    ok(document.querySelector("#nav-manage-sub").textContent.indexOf("技术部") >= 0);
+    ok(document.querySelector("#nav-manage-sub").textContent.indexOf("行政部") < 0);
     gs.value = "";
     gs.dispatchEvent(new Event("input", { bubbles: true }));
-    eq(document.querySelectorAll("#manage-tree .gt-div-row").length, 2);
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div-row").length, 2);
   });
 
   T("P3-18", "刷新按钮保留当前分组", function () {
@@ -747,6 +747,25 @@
     eq(L.ui.manageNode, "div:总部");
     eq(tableRows().length, 2);
     ok(document.querySelector("#toast-root .toast").textContent.indexOf("已刷新") >= 0);
+  });
+
+  T("P3-19", "设备管理菜单可折叠，分组树挂在菜单下", function () {
+    reset();
+    go("manage");
+    var sub = document.getElementById("nav-manage-sub");
+    ok(!!sub, "应在侧栏生成分组子菜单");
+    ok(!sub.hidden, "默认展开");
+    ok(!!treeNode("全部设备"), "分组节点应在侧栏子菜单中");
+    ok(!document.querySelector(".group-panel"), "页面内不应再有独立分组面板");
+    document.querySelector(".nav-chev").click();
+    ok(document.getElementById("nav-manage-sub").hidden, "点击箭头应收起");
+    eq(L.state.prefs.navOpen, false);
+    go("home");
+    go("manage");
+    ok(document.getElementById("nav-manage-sub").hidden, "重新进入仍保持收起");
+    document.querySelector('.nav-item[data-nav="manage"]').click();
+    ok(!document.getElementById("nav-manage-sub").hidden, "点击设备管理应展开");
+    eq(L.ui.route, "manage");
   });
 
   /* ---------------- P4 首页总览 ---------------- */
@@ -1037,7 +1056,7 @@
     eq(statNums()[0], "1台");
     ok(document.querySelector('.div-row[data-key="总部"]'), "分部概览应更新");
     go("manage");
-    eq(document.querySelectorAll("#manage-tree .gt-div").length, 1);
+    eq(document.querySelectorAll("#nav-manage-sub .gt-div").length, 1);
   });
 
   T("P5-10", "恢复未知字段值会被丢弃且默认项补齐", function () {
@@ -1080,7 +1099,7 @@
     clickAct("settings-save");
     eq(L.state.fields.filter(function (f) { return f.key === "dept"; })[0].enabled, false);
     go("manage");
-    ok(document.querySelector("#manage-tree").textContent.indexOf("未分类部门") >= 0);
+    ok(document.querySelector("#nav-manage-sub").textContent.indexOf("未分类部门") >= 0);
   });
 
   T("P6-03", "导出按钮触发下载且文件名正确", function () {
@@ -1121,7 +1140,7 @@
     var t0 = performance.now();
     go("manage");
     var t1 = performance.now();
-    ok(document.querySelectorAll("#manage-tree .gt-div").length === 3, "应分成 3 个分部");
+    ok(document.querySelectorAll("#nav-manage-sub .gt-div").length === 3, "应分成 3 个分部");
     var f = document.querySelector("[data-mg-filter]");
     f.value = "设备1";
     f.dispatchEvent(new Event("input", { bubbles: true }));
