@@ -145,10 +145,11 @@
     var nameRow = document.querySelector('[data-row-field="fd_name"]');
     ok(nameRow.textContent.indexOf("设备名称") >= 0, "应包含设备名称");
     eq(nameRow.querySelectorAll("[data-act='field-toggle']").length, 0, "设备名称不应有停用按钮");
-    eq(nameRow.querySelectorAll("[data-act='field-delete']").length, 0, "设备名称不应有删除按钮");
+    eq(nameRow.querySelectorAll("[data-act='field-edit']").length, 0, "设备名称不应有改名按钮");
+    eq(nameRow.querySelectorAll("[data-act='field-delete']").length, 1, "设备名称应可删除");
     var userRow = document.querySelector('[data-row-field="fd_user"]');
     ok(userRow.querySelector("[data-act='field-toggle']"), "使用人应有停用按钮");
-    eq(userRow.querySelectorAll("[data-act='field-delete']").length, 0, "默认项不应有删除按钮");
+    eq(userRow.querySelectorAll("[data-act='field-delete']").length, 1, "默认项也应可删除");
   });
 
   T("P1-02", "新增自定义登记项并持久化", function () {
@@ -226,11 +227,14 @@
     ok(r2.ok && r2.enabled === true);
   });
 
-  T("P1-10", "设备名称不可停用也不可删除", function () {
+  T("P1-10", "默认项可以删除，设备名称不可改名或停用", function () {
     reset();
     ok(!L.ops.toggleField("fd_name").ok, "不应允许停用设备名称");
-    ok(!L.ops.deleteField("fd_name").ok, "不应允许删除设备名称");
-    ok(!L.ops.deleteField("fd_user").ok, "默认项都不应允许删除");
+    var r = L.ops.deleteField("fd_user");
+    ok(r.ok, "默认项应可删除");
+    eq(L.state.fields.filter(function (f) { return f.key === "user"; }).length, 0);
+    go("settings");
+    ok(document.querySelector('[data-row-field="fd_name"] [data-act="field-delete"]'), "设备名称应有删除按钮");
   });
 
   T("P1-11", "删除自定义项连带清除数据", function () {
@@ -1054,7 +1058,7 @@
     eq(document.querySelectorAll("#nav-manage-sub .gt-div").length, 1);
   });
 
-  T("P5-10", "恢复未知字段值会被丢弃且默认项补齐", function () {
+  T("P5-10", "恢复时保留备份中的登记项结构并丢弃未知值", function () {
     var obj = {
       app: "设备台账", version: 1, exportedAt: new Date().toISOString(),
       fields: [{ id: "x", key: "name", label: "设备名称", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] }],
@@ -1063,7 +1067,7 @@
     reset();
     var r = L.ops.importData(obj);
     ok(r.ok);
-    eq(L.state.fields.length, 6, "缺失的默认项应补齐");
+    eq(L.state.fields.length, 1, "应原样保留备份中的登记项");
     eq(L.state.devices[0].values.ghost, undefined, "未知字段应被丢弃");
     eq(L.state.devices[0].values.name, "设备");
   });
@@ -1352,6 +1356,43 @@
     eq(L.ui.route, "home");
     go("settings");
     ok(document.querySelector('[data-row-field="fd_user"]').textContent.indexOf("使用人") >= 0, "放弃后应还原");
+  });
+
+  T("P1-21", "删除带数据的默认项会连带清除数据", function () {
+    reset();
+    L.ops.addDevice({ name: "A", ip: "1.1.1.1" });
+    var r = L.ops.deleteField("fd_ip");
+    ok(r.ok);
+    eq(r.affected, 1);
+    eq(L.state.devices[0].values.ip, undefined);
+    eq(L.core.readState(L.store).fields.filter(function (f) { return f.key === "ip"; }).length, 0);
+  });
+
+  T("P1-22", "设备名称也可删除", function () {
+    reset();
+    L.ops.addDevice({ name: "A", ip: "1.1.1.1" });
+    go("settings");
+    document.querySelector('[data-row-field="fd_name"] [data-act="field-delete"]').click();
+    ok(document.querySelector(".modal-mask"), "应弹出确认");
+    ok(document.querySelector(".modal-body").textContent.indexOf("未命名") >= 0, "应提示名称列影响");
+    document.querySelector('[data-modal-action="ok"]').click();
+    clickAct("settings-save");
+    eq(L.state.fields.filter(function (f) { return f.key === "name"; }).length, 0);
+    go("register");
+    eq(document.querySelector('[data-field="name"]'), null, "登记表单不应再有设备名称");
+    go("manage");
+    ok(document.querySelector("tr[data-device-id]"), "表格仍应显示设备");
+    ok(document.querySelector(".device-table th").textContent.indexOf("序号") >= 0);
+  });
+
+  T("P1-23", "至少保留一个登记项", function () {
+    reset();
+    var ids = L.state.fields.map(function (f) { return f.id; });
+    for (var i = 0; i < ids.length - 1; i++) ok(L.ops.deleteField(ids[i]).ok, "删除第 " + i + " 个应成功");
+    eq(L.state.fields.length, 1);
+    var r = L.ops.deleteField(L.state.fields[0].id);
+    ok(!r.ok, "最后一个不应可删除");
+    ok(r.error.indexOf("至少") >= 0);
   });
 
   /* ---------------- 输出 ---------------- */

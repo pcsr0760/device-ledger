@@ -692,12 +692,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         options: Array.isArray(f.options) ? f.options.map(String) : []
       };
     });
-    var defaults = defaultFields();
-    defaults.forEach(function (df) {
-      var found = false;
-      for (var i = 0; i < fields.length; i++) if (fields[i].key === df.key) { found = true; break; }
-      if (!found) fields.push(df);
-    });
     fields.sort(function (a, b) { return a.order - b.order; });
     var known = {};
     fields.forEach(function (f) { known[f.key] = true; });
@@ -1168,10 +1162,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-toggle" data-id="' + escapeHtml(f.id) + '">' + (f.enabled ? "停用" : "启用") + "</button>");
       if (f.type === "select") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-options" data-id="' + escapeHtml(f.id) + '">选项</button>');
       if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
-      if (!f.builtin) {
-        acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
-      }
-      if (f.key === "name") acts.push('<span class="muted small">锁定</span>');
+      if (f.key === "name") acts.push('<span class="muted small" style="margin-right:4px">名称不可改名</span>');
+      acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
       return '<tr data-row-field="' + escapeHtml(f.id) + '">' +
         '<td class="num">' + (i + 1) + "</td>" +
         "<td>" + escapeHtml(f.label) + (f.builtin ? ' <span class="badge badge-builtin">默认</span>' : "") + "</td>" +
@@ -1272,7 +1264,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function opDeleteField(id) {
     var f = fieldById(id);
     if (!f) return { ok: false, error: "登记项不存在" };
-    if (f.builtin) return { ok: false, error: "默认登记项不能删除" };
+    if (state.fields.length <= 1) return { ok: false, error: "至少保留一个登记项" };
     var affected = 0;
     state.devices.forEach(function (d) { if (trimmed((d.values || {})[f.key])) affected++; });
     var r = commit(function (s) {
@@ -1374,6 +1366,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     confirmDialog({
       title: "删除登记项？",
       bodyHTML: "<p>确定删除「" + escapeHtml(f.label) + "」？</p>" +
+        (f.key === "name" ? "<p>删除后，设备列表不再显示名称列，登记时也不再要求填写名称，设备将显示为「未命名」。</p>" : "") +
         (affected ? "<p>该登记项在 <b>" + affected + "</b> 台设备上有数据，删除后这些数据会一并删除。</p>" : ""),
       danger: true,
       dangerText: "删除后无法恢复，建议先导出备份。",
@@ -1492,7 +1485,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function dDeleteField(id) {
     var f = draftFieldById(id);
     if (!f) return { ok: false, error: "登记项不存在" };
-    if (f.builtin) return { ok: false, error: "默认登记项不能删除" };
+    if (ui.draft.fields.length <= 1) return { ok: false, error: "至少保留一个登记项" };
     var affected = 0;
     state.devices.forEach(function (d) { if (trimmed((d.values || {})[f.key])) affected++; });
     ui.draft.fields = ui.draft.fields.filter(function (x) { return x.id !== id; });
