@@ -388,6 +388,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 .login-err[hidden]{display:none!important}
 .login-btn{width:100%;margin-top:14px;height:38px}
 .login-hint{font-size:12px;color:var(--muted-2);margin-top:14px}
+.log-time{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .checkline{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
 .checkline input{width:16px;height:16px;accent-color:var(--brand)}
 </style>
@@ -422,6 +423,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         </span>
       </button>
       <div id="nav-manage-sub" class="nav-sub"></div>
+      <button class="nav-item" data-nav="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <span>日志信息</span>
+      </button>
       <button class="nav-item" data-nav="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
         <span>数据与设置</span>
@@ -471,13 +476,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     prefs: PREFIX + "prefs",
     presets: PREFIX + "presets",
     auth: PREFIX + "auth",
+    logs: PREFIX + "logs",
     meta: PREFIX + "meta"
   };
   var DEFAULT_TYPE_OPTIONS = ["台式机", "笔记本", "打印机", "服务器", "网络设备", "其他"];
   var NONE_KEY = "__none__";
   var TYPES = ["text", "textarea", "number", "date", "select"];
   var TYPE_NAME = { text: "文本", textarea: "多行文本", number: "数字", date: "日期", select: "下拉单选" };
-  var PAGE_TITLES = { home: "首页总览", register: "设备登记", manage: "设备管理", settings: "数据与设置" };
+  var PAGE_TITLES = { home: "首页总览", register: "设备登记", manage: "设备管理", logs: "日志信息", settings: "数据与设置" };
 
   function defaultFields() {
     return [
@@ -899,6 +905,30 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return (a && a.hash) || hashPwd("admin");
   }
   function setPwdHash(h) { store.write(KEYS.auth, { hash: h }); }
+  var logList = store.read(KEYS.logs, []);
+  function nowStamp() {
+    var d = new Date();
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " +
+      p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+  }
+  function addLog(action, detail) {
+    logList.unshift({ time: nowStamp(), action: action, detail: detail || "" });
+    if (logList.length > 500) logList.length = 500;
+    try { store.write(KEYS.logs, logList); } catch (e) {}
+  }
+  function viewLogs() {
+    var rows = logList.map(function (l) {
+      return '<tr><td class="log-time">' + escapeHtml(l.time) + "</td><td>" +
+        escapeHtml(l.action) + "</td><td>" + escapeHtml(l.detail) + "</td></tr>";
+    }).join("");
+    return '<div class="card"><div class="card-head"><div class="card-title">操作日志</div>' +
+      '<span class="spacer"></span><span class="muted small" style="margin-right:10px">共 ' + logList.length + " 条（最多保留 500 条）</span>" +
+      '<button class="btn btn-sm btn-danger-ghost" data-act="logs-clear">清空日志</button></div>' +
+      (logList.length
+        ? '<table class="table log-table"><thead><tr><th style="width:170px">时间</th><th style="width:150px">操作</th><th>详情</th></tr></thead><tbody>' + rows + "</tbody></table>"
+        : emptyView("还没有日志", "新增、编辑、删除设备等操作会记录在这里。")) +
+      "</div>";
+  }
   var state = readState(store);
   var ui = {
     route: "home",
@@ -1372,6 +1402,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             close();
             refresh();
             toast("已新增预设分组");
+            addLog("新增预设分组", v);
           }
         }
       ]
@@ -1397,6 +1428,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         if (!r.ok) { toast("删除失败", "err"); return; }
         refresh();
         toast("已删除预设分组");
+        addLog("删除预设分组", f.label);
       }
     });
   }
@@ -1460,7 +1492,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
   }
 
-  VIEWS = { home: viewHome, register: viewRegister, manage: viewManage, settings: viewSettings };
+  VIEWS = { home: viewHome, register: viewRegister, manage: viewManage, logs: viewLogs, settings: viewSettings };
 
   /* =====================================================================
    * §7 登记项设置（P1）
@@ -1497,6 +1529,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       options: options
     };
     var r = commit(function (s) { s.fields.push(field); });
+    if (r.ok) addLog("新增登记项", field.label);
     return r.ok ? { ok: true, field: field } : { ok: false, error: r.error };
   }
   function opUpdateField(id, def) {
@@ -1540,6 +1573,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       s.fields = s.fields.filter(function (x) { return x.id !== id; });
       s.devices.forEach(function (d) { delete d.values[f.key]; });
     });
+    if (r.ok) addLog("删除登记项", f.label);
     return r.ok ? { ok: true, affected: affected } : { ok: false, error: r.error };
   }
   function opMoveField(id, dir) {
@@ -1837,6 +1871,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             if (!newPwd || newPwd.length < 4) { toast("新密码至少 4 位", "err"); return false; }
             if (newPwd !== confirmPwd) { toast("两次输入的新密码不一致", "err"); return false; }
             setPwdHash(hashPwd(newPwd));
+            addLog("修改密码", "密码已更新");
             close();
             toast("密码已修改");
           }
@@ -1854,6 +1889,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       okText: "重置",
       onOk: function () {
         setPwdHash(hashPwd("admin"));
+        addLog("重置密码", "重置为初始密码");
         toast("已重置为初始密码 admin");
       }
     });
@@ -1916,6 +1952,20 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     "preset-delete": function (el) { deletePresetGroup(el.getAttribute("data-key")); },
     "pwd-change": function () { openChangePwd(); },
     "pwd-reset": function () { resetPwd(); },
+    "logs-clear": function () {
+      confirmDialog({
+        title: "清空日志？",
+        bodyHTML: "<p>将删除全部操作日志，不影响设备数据。</p>",
+        danger: true,
+        okText: "清空",
+        onOk: function () {
+          logList = [];
+          try { store.write(KEYS.logs, logList); } catch (e) {}
+          refresh();
+          toast("日志已清空");
+        }
+      });
+    },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -2198,10 +2248,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var rec = { id: uid("d_"), values: {}, createdAt: nowISO(), updatedAt: nowISO() };
     fields.forEach(function (f) { rec.values[f.key] = trimmed(values[f.key]); });
     var r = commit(function (s) { s.devices.push(rec); });
+    if (r.ok) addLog("新增设备", rec.values.name + (rec.values.ip ? " / " + rec.values.ip : ""));
     return r.ok ? { ok: true, device: rec } : { ok: false, error: r.error };
   }
-  function saveRegister() {
-    var fields = enabledFields();
+  function saveRegister() {    var fields = enabledFields();
     var res = validateDevice(ui.form.values, fields);
     ui.form.errors = res.errors;
     if (!res.ok) {
@@ -2465,11 +2515,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       fields.forEach(function (f) { t.values[f.key] = trimmed(values[f.key]); });
       t.updatedAt = nowISO();
     });
+    if (r.ok) addLog("编辑设备", trimmed(values.name));
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
   function opDeleteDevice(id) {
     var before = state.devices.length;
+    var target = deviceById(id);
     var r = commit(function (s) { s.devices = s.devices.filter(function (d) { return d.id !== id; }); });
+    if (r.ok) addLog("删除设备", target ? target.values.name : id);
     return r.ok ? { ok: true, removed: before - state.devices.length } : { ok: false, error: r.error };
   }
 
@@ -2613,6 +2666,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         d.updatedAt = nowISO();
       });
     });
+    if (r.ok) addLog("批量移动", ids.length + " 台 → " + [division, dept].filter(Boolean).join(" / "));
     return r.ok ? { ok: true, count: ids.length } : { ok: false, error: r.error };
   }
   function openBatchMoveModal() {
@@ -2860,8 +2914,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       s.prefs = next.prefs;
     });
     if (!r.ok) return { ok: false, error: r.error || "写入失败" };
-    ui.draft = null;
-    ui.draftDirty = false;
+    if (r.ok) {
+      addLog("恢复备份", "恢复 " + next.devices.length + " 台设备");
+      ui.draft = null;
+      ui.draftDirty = false;
+    }
     return { ok: true, devices: next.devices.length, fields: next.fields.length };
   }
   function previewImport(obj) {
@@ -2901,6 +2958,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (location.hash !== "#/home" && location.hash !== "") location.hash = "#/home";
     render();
     toast("已清空全部数据");
+    addLog("清空数据", "清空全部设备与登记项");
   }
   function confirmClearAll() {
     textConfirmDialog({
@@ -3070,9 +3128,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         mask.hidden = true;
         err.hidden = true;
         input.value = "";
+        addLog("登录成功", "进入系统");
       } else {
         err.hidden = false;
         input.select();
+        addLog("登录失败", "密码不正确");
       }
     }
     document.getElementById("login-btn").addEventListener("click", submit);

@@ -127,7 +127,7 @@
 
   T("P0-11", "布局骨架完整", function () {
     ok(document.getElementById("sidebar"), "侧栏应存在");
-    eq(document.querySelectorAll("[data-nav]").length, 4);
+    eq(document.querySelectorAll("[data-nav]").length, 5);
     ok(document.getElementById("view"), "内容区应存在");
     ok(!document.getElementById("storage-banner") || document.getElementById("storage-banner").hidden, "正常时不应显示红色横幅");
   });
@@ -1573,6 +1573,21 @@
     document.querySelector('[data-act="pwd-reset"]').click();
     document.querySelector('[data-modal-action="ok"]').click();
     eq(L.auth.get(), L.auth.hash("admin"));
+  });
+
+  T("P6-13", "日志记录操作并可清空", function () {
+    reset();
+    go("logs");
+    document.querySelector('[data-act="logs-clear"]').click();
+    document.querySelector('[data-modal-action="ok"]').click();
+    L.ops.addDevice({ name: "打印机", ip: "1.2.3.4" });
+    go("logs");
+    var text = document.querySelector(".log-table").textContent;
+    ok(text.indexOf("新增设备") >= 0, "应记录新增设备");
+    ok(text.indexOf("打印机") >= 0, "应包含设备类型");
+    document.querySelector('[data-act="logs-clear"]').click();
+    document.querySelector('[data-modal-action="ok"]').click();
+    ok(document.querySelector(".empty-title"), "清空后应显示空状态");
   });
 
   /* ---------------- 输出 ---------------- */
