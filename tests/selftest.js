@@ -1290,7 +1290,7 @@
     eq(f.label, "设备类型");
     ok(f.required, "设备类型必填");
     eq(L.state.fields.filter(function (x) { return x.key === "deviceType"; }).length, 0, "不应再有独立设备类型字段");
-    ok(L.state.presets.type.length > 0, "应有设备类型预设");
+    ok(L.state.presets.name.length > 0, "应有设备类型预设");
     go("register");
     ok(document.querySelector('[data-field="name"]'), "登记页应有设备类型输入");
     ok(document.getElementById("view").textContent.indexOf("设备名称") < 0, "界面不应再出现设备名称");
@@ -1504,6 +1504,33 @@
       return e.textContent.replace("*", "");
     });
     ok(labels.indexOf("使用部门") >= 0, "登记表单应使用新名称");
+  });
+
+  T("P1-29", "可新增预设分组", function () {
+    reset();
+    go("settings");
+    document.querySelector('[data-act="preset-add"]').click();
+    document.querySelector("[data-preset-new]").value = "设备品牌";
+    document.querySelector('[data-modal-action="save"]').click();
+    var f = L.state.fields.filter(function (x) { return x.label === "设备品牌"; })[0];
+    ok(!!f, "应新增同名登记项");
+    ok(f.preset, "应标记为预设字段");
+    ok(Array.isArray(L.state.presets[f.key]), "应有对应预设组");
+    go("register");
+    ok(document.querySelector('[data-field="' + f.key + '"]'), "登记表单应出现该字段");
+  });
+
+  T("P1-30", "可删除预设分组", function () {
+    reset();
+    go("settings");
+    document.querySelector('[data-act="preset-add"]').click();
+    document.querySelector("[data-preset-new]").value = "设备品牌";
+    document.querySelector('[data-modal-action="save"]').click();
+    var f = L.state.fields.filter(function (x) { return x.label === "设备品牌"; })[0];
+    document.querySelector('[data-act="preset-delete"][data-key="' + f.key + '"]').click();
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.fields.filter(function (x) { return x.key === f.key; }).length, 0);
+    eq(L.state.presets[f.key], undefined);
   });
 
   /* ---------------- 输出 ---------------- */

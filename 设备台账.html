@@ -453,11 +453,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   function defaultFields() {
     return [
-      { id: "fd_type", key: "name", label: "设备类型", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] },
+      { id: "fd_type", key: "name", label: "设备类型", type: "text", required: true, order: 0, enabled: true, builtin: true, preset: true, options: [] },
       { id: "fd_user", key: "user", label: "使用人", type: "text", required: false, order: 1, enabled: true, builtin: true, options: [] },
       { id: "fd_ip", key: "ip", label: "IP地址", type: "text", required: false, order: 2, enabled: true, builtin: true, options: [] },
-      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 3, enabled: true, builtin: true, options: [] },
-      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 4, enabled: true, builtin: true, options: [] }
+      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 3, enabled: true, builtin: true, preset: true, options: [] },
+      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 4, enabled: true, builtin: true, preset: true, options: [] }
     ];
   }
   function uniq(list) {
@@ -494,17 +494,24 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         .forEach(function (f, i) { f.order = i + 1; });
     }
     s.presets = s.presets || {};
-    s.presets.type = uniq(DEFAULT_TYPE_OPTIONS.concat(typeOpts).concat(s.presets.type || []));
+    if (s.presets.type) {
+      s.presets.name = uniq((s.presets.name || []).concat(s.presets.type));
+      delete s.presets.type;
+    }
+    s.presets.name = uniq(DEFAULT_TYPE_OPTIONS.concat(s.presets.name || []));
     s.presets.dept = uniq(s.presets.dept || []);
     s.presets.division = uniq(s.presets.division || []);
-    return changed;
+    ["name", "dept", "division"].forEach(function (k) {
+      s.fields.forEach(function (f) { if (f.key === k) f.preset = true; });
+    });
+    return changed || !!typeF;
   }
   function createState() {
     return {
       fields: defaultFields(),
       devices: [],
       prefs: { collapsed: {}, sort: "name", navOpen: true },
-      presets: { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
+      presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
     };
   }
@@ -728,7 +735,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function stateFromBackup(obj) {
     var fields = obj.fields.map(function (f, i) {
-      return {
+      var o = {
         id: String(f.id || uid("fd_")),
         key: String(f.key),
         label: String(f.label),
@@ -737,8 +744,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         order: typeof f.order === "number" ? f.order : i,
         enabled: f.enabled !== false,
         builtin: !!f.builtin,
+        preset: !!f.preset,
         options: Array.isArray(f.options) ? f.options.map(String) : []
       };
+      if (!o.preset) delete o.preset;
+      return o;
     });
     fields.sort(function (a, b) { return a.order - b.order; });
     var known = {};
@@ -760,7 +770,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       fields: fields,
       devices: devices,
       prefs: { collapsed: {}, sort: "name", navOpen: true },
-      presets: { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
+      presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
     };
     migrateToTypePresets(st);
@@ -814,8 +824,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
     var presets = store.read(KEYS.presets, null);
-    if (!presets || typeof presets !== "object" || !presets.type) {
-      store.write(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
+    if (!presets || typeof presets !== "object" || !presets.name) {
+      store.write(KEYS.presets, { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
     }
   }
   function readState(store) {
@@ -1253,31 +1263,82 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
 
   function presetsHTML() {
-    function labelOf(key, fallback) {
-      var f = state.fields.filter(function (x) { return x.key === key; })[0];
-      return f ? f.label : fallback;
-    }
-    var defs = [
-      ["type", labelOf("name", "设备类型")],
-      ["dept", labelOf("dept", "所属部门")],
-      ["division", labelOf("division", "所属分部")]
-    ];
-    var rows = defs.map(function (p) {
-      var n = ((state.presets && state.presets[p[0]]) || []).length;
-      return '<div class="preset-row"><span>' + escapeHtml(p[1]) + "预设</span>" +
+    var groups = sortedFields(state.fields).filter(function (f) { return f.preset; });
+    var rows = groups.map(function (f) {
+      var n = ((state.presets && state.presets[f.key]) || []).length;
+      return '<div class="preset-row"><span>' + escapeHtml(f.label) + "预设</span>" +
         '<span class="muted small">' + n + " 项</span>" +
         '<span class="spacer"></span>' +
-        '<button class="btn btn-sm btn-ghost" data-act="preset-rename" data-kind="' + p[0] + '">重命名</button>' +
-        '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + p[0] + '">管理</button></div>';
+        '<button class="btn btn-sm btn-ghost" data-act="preset-rename" data-kind="' + escapeHtml(f.key) + '">重命名</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="preset-delete" data-key="' + escapeHtml(f.key) + '">删除</button>' +
+        '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + escapeHtml(f.key) + '">管理</button></div>';
     }).join("");
-    return '<div class="card mt16"><div class="card-head"><div class="card-title">预设管理</div></div>' +
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">预设管理</div>' +
+      '<button class="btn btn-primary btn-sm" data-act="preset-add">＋ 新增预设</button></div>' +
       '<div class="card-body">' + rows +
-      '<div class="small muted mt8">预设会出现在登记时的输入建议里，也可以直接输入预设之外的新值。</div></div></div>';
+      '<div class="small muted mt8">新建的预设组会同时成为一个登记项；预设只作为登记时的输入建议，也可以直接输入预设之外的新值。</div></div></div>';
+  }
+
+  function openAddPreset() {
+    var inst = openModal({
+      title: "新增预设分组",
+      body: '<div class="field"><label>分组名称</label>' +
+        '<input class="input" data-preset-new maxlength="20" placeholder="例如：设备品牌">' +
+        '<div class="hint">保存后会同时在「登记管理」中新增一个同名登记项，登记时可从中选择。</div></div>',
+      actions: [
+        { key: "cancel", label: "取消" },
+        {
+          key: "save", label: "创建", kind: "primary", onClick: function (close) {
+            var v = trimmed(inst.el.querySelector("[data-preset-new]").value);
+            if (!v) { toast("请填写分组名称", "err"); return false; }
+            if (state.fields.some(function (x) { return trimmed(x.label) === v; })) {
+              toast("已存在同名登记项", "err");
+              return false;
+            }
+            var key = uid("f_");
+            var field = {
+              id: uid("fd_"), key: key, label: v, type: "text", required: false,
+              order: nextOrder(state.fields), enabled: true, builtin: false, preset: true, options: []
+            };
+            var r = commit(function (s) {
+              s.fields.push(field);
+              s.presets[key] = [];
+            });
+            if (!r.ok) { toast("创建失败", "err"); return false; }
+            close();
+            refresh();
+            toast("已新增预设分组");
+          }
+        }
+      ]
+    });
+  }
+
+  function deletePresetGroup(key) {
+    var f = state.fields.filter(function (x) { return x.key === key; })[0];
+    if (!f) return;
+    if (state.fields.length <= 1) { toast("至少保留一个登记项", "err"); return; }
+    confirmDialog({
+      title: "删除预设分组？",
+      bodyHTML: "<p>将删除「" + escapeHtml(f.label) + "」及其全部预设值，设备上该字段的数据也会一并删除。</p>",
+      danger: true,
+      dangerText: "删除后无法恢复，建议先导出备份。",
+      okText: "删除",
+      onOk: function () {
+        var r = commit(function (s) {
+          s.fields = s.fields.filter(function (x) { return x.key !== key; });
+          delete s.presets[key];
+          s.devices.forEach(function (d) { delete d.values[key]; });
+        });
+        if (!r.ok) { toast("删除失败", "err"); return; }
+        refresh();
+        toast("已删除预设分组");
+      }
+    });
   }
 
   function openPresetRename(kind) {
-    var keyMap = { type: "name", dept: "dept", division: "division" };
-    var key = keyMap[kind];
+    var key = kind;
     var f = state.fields.filter(function (x) { return x.key === key; })[0];
     if (!f) return;
     var inst = openModal({
@@ -1308,11 +1369,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
 
   function openPresetModal(kind) {
-    var names = { type: "设备类型", dept: "部门", division: "分部" };
+    var f = state.fields.filter(function (x) { return x.key === kind; })[0];
+    if (!f) return;
     var list = (state.presets[kind] || []).slice();
     var rows = list.length ? list.map(optionRowHTML).join("") : optionRowHTML("");
     var inst = openModal({
-      title: "管理" + names[kind] + "预设",
+      title: "管理「" + f.label + "」预设",
       body: '<div class="field"><label>预设值</label><div data-options-list>' + rows + "</div>" +
         '<button class="btn btn-sm" data-act="opt-add">＋ 添加</button>' +
         '<div class="hint">保存设置后生效；登记时可从中选择，也可直接输入新值。</div></div>',
@@ -1747,6 +1809,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     "settings-cancel": function () { cancelSettingsDraft(); },
     "preset-edit": function (el) { openPresetModal(el.getAttribute("data-kind")); },
     "preset-rename": function (el) { openPresetRename(el.getAttribute("data-kind")); },
+    "preset-add": function () { openAddPreset(); },
+    "preset-delete": function (el) { deletePresetGroup(el.getAttribute("data-key")); },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -1796,8 +1860,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (el) el.hidden = !hasFormContent();
   }
   function comboOptions(key) {
-    var presetKey = key === "name" ? "type" : key;
-    var base = (state.presets && state.presets[presetKey]) || [];
+    var base = (state.presets && state.presets[key]) || [];
     var counts = {};
     state.devices.forEach(function (d) {
       var v = trimmed((d.values || {})[key]);
@@ -1945,7 +2008,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       return '<select class="' + cls + '" ' + common + ">" + opts.join("") + "</select>";
     }
     var maxAttr = ' maxlength="' + maxLenOf(f) + '"';
-    if (f.key === "dept" || f.key === "division" || f.key === "name") {
+    if (f.key === "dept" || f.key === "division" || f.key === "name" || f.preset) {
       return '<div class="combo" data-combo="' + escapeHtml(f.key) + '">' +
         '<input class="' + cls + '" type="text" autocomplete="off" ' + common + maxAttr +
         ' value="' + escapeHtml(v) + '" placeholder="选择或输入">' +
