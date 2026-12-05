@@ -1533,6 +1533,36 @@
     eq(L.state.presets[f.key], undefined);
   });
 
+  T("P6-10", "登录需正确密码", function () {
+    var mask = document.getElementById("login-mask");
+    ok(!mask.hidden, "启动应显示登录窗口");
+    var input = document.getElementById("login-pwd");
+    input.value = "wrong";
+    document.getElementById("login-btn").click();
+    ok(!mask.hidden, "错误密码不应进入");
+    ok(!document.getElementById("login-err").hidden);
+    input.value = "admin";
+    document.getElementById("login-btn").click();
+    ok(mask.hidden, "正确密码应进入");
+  });
+
+  T("P6-11", "可修改密码", function () {
+    go("settings");
+    document.querySelector('[data-act="pwd-change"]').click();
+    document.querySelector("[data-pwd-old]").value = "admin";
+    document.querySelector("[data-pwd-new]").value = "abc123";
+    document.querySelector("[data-pwd-confirm]").value = "abc123";
+    document.querySelector('[data-modal-action="save"]').click();
+    eq(L.auth.get(), L.auth.hash("abc123"));
+  });
+
+  T("P6-12", "可重置密码为 admin", function () {
+    go("settings");
+    document.querySelector('[data-act="pwd-reset"]').click();
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.auth.get(), L.auth.hash("admin"));
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

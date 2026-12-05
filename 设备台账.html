@@ -371,6 +371,17 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 .preset-row:last-child{border-bottom:0}
 .settings-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow)}
 .dirty{color:#b45309;font-weight:600}
+/* 登录 */
+.login-mask{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:5000}
+.login-mask[hidden]{display:none!important}
+.login-card{width:340px;background:#fff;border-radius:16px;padding:30px 28px 22px;box-shadow:0 24px 60px rgba(15,23,42,.28);text-align:center}
+.login-brand{font-size:20px;font-weight:700;letter-spacing:1px}
+.login-sub{font-size:13px;color:var(--muted);margin:6px 0 18px}
+.login-card .input{height:40px;text-align:center;letter-spacing:2px}
+.login-err{color:var(--danger);font-size:12.5px;margin-top:8px}
+.login-err[hidden]{display:none!important}
+.login-btn{width:100%;margin-top:14px;height:38px}
+.login-hint{font-size:12px;color:var(--muted-2);margin-top:14px}
 .checkline{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
 .checkline input{width:16px;height:16px;accent-color:var(--brand)}
 </style>
@@ -427,6 +438,16 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 <div id="modal-root"></div>
 <div id="drawer-root"></div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
+<div id="login-mask" class="login-mask" hidden>
+  <div class="login-card">
+    <div class="login-brand">设备台账</div>
+    <div class="login-sub">请输入密码进入</div>
+    <input id="login-pwd" class="input" type="password" autocomplete="current-password" placeholder="密码">
+    <div class="login-err" id="login-err" hidden>密码不正确，请重试</div>
+    <button class="btn btn-primary login-btn" id="login-btn">进入</button>
+    <div class="login-hint" id="login-hint">初始密码：admin</div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -443,6 +464,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     devices: PREFIX + "devices",
     prefs: PREFIX + "prefs",
     presets: PREFIX + "presets",
+    auth: PREFIX + "auth",
     meta: PREFIX + "meta"
   };
   var DEFAULT_TYPE_OPTIONS = ["台式机", "笔记本", "打印机", "服务器", "网络设备", "其他"];
@@ -860,6 +882,17 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   var storageOK = probeLocalStorage();
   var backend = storageOK ? localStorage : memoryBackend();
   var store = createStore(backend);
+  function hashPwd(s) {
+    var h = 5381;
+    s = String(s);
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
+    return (h >>> 0).toString(16);
+  }
+  function getPwdHash() {
+    var a = store.read(KEYS.auth, null);
+    return (a && a.hash) || hashPwd("admin");
+  }
+  function setPwdHash(h) { store.write(KEYS.auth, { hash: h }); }
   var state = readState(store);
   var ui = {
     route: "home",
@@ -1259,7 +1292,15 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       "<tbody>" + rows + "</tbody></table></div>" +
       '<div class="card card-pad mt16 small muted">「停用」只是让登记项在表单里不再显示，已有数据会保留，随时可以启用；「删除」会把该登记项和所有设备上的对应数据一起删掉。</div>' +
       presetsHTML() +
+      securityHTML() +
       dataInfoHTML();
+  }
+
+  function securityHTML() {
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">安全</div></div>' +
+      '<div class="card-body"><div class="small muted">进入应用需要输入密码；密码仅保存在本机浏览器，用于防止误入，不构成加密保护。</div>' +
+      '<div class="toolbar mt16"><button class="btn" data-act="pwd-change">修改密码</button>' +
+      '<button class="btn btn-danger-ghost" data-act="pwd-reset">重置密码</button></div></div></div>';
   }
 
   function presetsHTML() {
@@ -1756,6 +1797,45 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     toast("已放弃修改");
   }
 
+  function openChangePwd() {
+    var inst = openModal({
+      title: "修改密码",
+      body: '<div class="field"><label>当前密码</label><input class="input" type="password" data-pwd-old autocomplete="current-password"></div>' +
+        '<div class="field mt16"><label>新密码</label><input class="input" type="password" data-pwd-new autocomplete="new-password"></div>' +
+        '<div class="field mt16"><label>确认新密码</label><input class="input" type="password" data-pwd-confirm autocomplete="new-password"></div>',
+      actions: [
+        { key: "cancel", label: "取消" },
+        {
+          key: "save", label: "保存", kind: "primary", onClick: function (close) {
+            var oldPwd = inst.el.querySelector("[data-pwd-old]").value;
+            var newPwd = inst.el.querySelector("[data-pwd-new]").value;
+            var confirmPwd = inst.el.querySelector("[data-pwd-confirm]").value;
+            if (hashPwd(oldPwd) !== getPwdHash()) { toast("当前密码不正确", "err"); return false; }
+            if (!newPwd || newPwd.length < 4) { toast("新密码至少 4 位", "err"); return false; }
+            if (newPwd !== confirmPwd) { toast("两次输入的新密码不一致", "err"); return false; }
+            setPwdHash(hashPwd(newPwd));
+            close();
+            toast("密码已修改");
+          }
+        }
+      ]
+    });
+  }
+
+  function resetPwd() {
+    confirmDialog({
+      title: "重置密码？",
+      bodyHTML: "<p>将把登录密码重置为初始密码 <b>admin</b>。</p>",
+      danger: true,
+      dangerText: "重置后请立即用新密码重新登录（如果记不住，可再次重置）。",
+      okText: "重置",
+      onOk: function () {
+        setPwdHash(hashPwd("admin"));
+        toast("已重置为初始密码 admin");
+      }
+    });
+  }
+
   var OPS = {
     addField: opAddField,
     updateField: opUpdateField,
@@ -1811,6 +1891,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     "preset-rename": function (el) { openPresetRename(el.getAttribute("data-kind")); },
     "preset-add": function () { openAddPreset(); },
     "preset-delete": function (el) { deletePresetGroup(el.getAttribute("data-key")); },
+    "pwd-change": function () { openChangePwd(); },
+    "pwd-reset": function () { resetPwd(); },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -2949,6 +3031,30 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   /* =====================================================================
    * §10 启动与对外接口
    * ===================================================================== */
+  function initLogin() {
+    var mask = document.getElementById("login-mask");
+    if (!mask) return;
+    if (/(\?|&)demo=1(&|$)/.test(location.search)) { mask.hidden = true; return; }
+    var input = document.getElementById("login-pwd");
+    var err = document.getElementById("login-err");
+    var hint = document.getElementById("login-hint");
+    hint.hidden = getPwdHash() !== hashPwd("admin");
+    mask.hidden = false;
+    input.focus();
+    function submit() {
+      if (hashPwd(input.value) === getPwdHash()) {
+        mask.hidden = true;
+        err.hidden = true;
+        input.value = "";
+      } else {
+        err.hidden = false;
+        input.select();
+      }
+    }
+    document.getElementById("login-btn").addEventListener("click", submit);
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+  }
+
   function boot() {
     if (/(\?|&)demo=1(&|$)/.test(location.search)) initDemo();
     if (/(\?|&)ptest=seed(&|$)/.test(location.search)) persistProbeSeed();
@@ -2987,6 +3093,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       }
     });
     if (!storageOK) showStorageBanner("当前浏览器禁止本地存储，数据将无法保存。请更换浏览器或允许站点数据。");
+    initLogin();
   }
 
   window.__ledger = {
@@ -2995,6 +3102,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     get storageOK() { return storageOK; },
     store: store,
     commit: commit,
+    auth: { hash: hashPwd, get: getPwdHash, set: setPwdHash },
     ops: typeof OPS !== "undefined" ? OPS : {},
     render: render,
     refresh: refresh,
