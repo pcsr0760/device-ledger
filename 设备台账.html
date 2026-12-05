@@ -115,6 +115,34 @@ a{color:inherit;text-decoration:none}
 .combo-item{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#374151}
 .combo-item:hover,.combo-item.active{background:var(--brand-weak);color:var(--brand)}
 .combo-empty{padding:10px;color:var(--muted);font-size:13px}
+/* 设备管理：树 + 表格 */
+.tree{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.tree-group{border-bottom:1px solid var(--line)}
+.tree-group:last-child{border-bottom:0}
+.tree-node{display:flex;align-items:center;gap:9px;padding:11px 16px;cursor:pointer;user-select:none}
+.tree-node:hover{background:#f8fafc}
+.tree-division{background:#eef1f6}
+.tree-division .tree-label{font-weight:650;font-size:15px}
+.tree-dept-node{padding-left:34px;border-top:1px solid var(--line);font-size:14px}
+.tree-dept-node .tree-label{font-weight:600;color:#374151}
+.tree-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-count{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tree-children{display:block}
+.tree-group.collapsed>.tree-children{display:none}
+.tree-group.collapsed>.tree-division .chev{transform:rotate(-90deg)}
+.tree-table-wrap{padding:0 16px 14px 34px;overflow-x:auto}
+.tree-dept.collapsed .tree-table-wrap{display:none}
+.tree-dept.collapsed .chev{transform:rotate(-90deg)}
+.device-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:680px}
+.device-table th{text-align:left;padding:8px 10px;background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.device-table td{padding:9px 10px;border-bottom:1px solid #f0f2f6;color:#374151;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.device-table tr:last-child td{border-bottom:0}
+.device-table tbody tr{cursor:pointer}
+.device-table tbody tr:hover{background:#fafbfd}
+.device-table .cell-name{font-weight:600;color:#111827}
+.device-table .op-col{text-align:right;width:120px}
+.device-table .op-col .btn{margin-left:4px}
+.device-table td.op-col{white-space:nowrap}
 
 /* ---------- 设备结果行 ---------- */
 .device-row{
@@ -1669,19 +1697,24 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var s = trimmed(v);
     return s ? escapeHtml(s) : '<span class="muted">—</span>';
   }
-  function deviceRowHTML(d) {
-    var v = d.values || {};
-    var extra = enabledFields().filter(function (f) { return !f.builtin; })
-      .map(function (f) { return trimmed(v[f.key]); }).filter(Boolean).slice(0, 2).join(" · ");
-    return '<div class="device-row" data-act="open-device" data-id="' + escapeHtml(d.id) + '">' +
-      '<div class="device-name">' + escapeHtml(v.name || "未命名") + "</div>" +
-      '<div class="device-cell">' + cellText(v.user) + "</div>" +
-      '<div class="device-cell">' + cellText(v.ip) + "</div>" +
-      '<div class="device-cell">' + cellText(extra) + "</div>" +
-      '<div class="row-actions">' +
-      '<button class="btn btn-sm btn-ghost" data-act="device-edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
-      '<button class="btn btn-sm btn-ghost" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button>' +
-      "</div></div>";
+  function deviceTableHTML(devices) {
+    var fields = enabledFields();
+    var head = "<tr>" + fields.map(function (f) { return "<th>" + escapeHtml(f.label) + "</th>"; }).join("") +
+      '<th class="op-col">操作</th></tr>';
+    var rows = devices.map(function (d) {
+      var v = d.values || {};
+      var cells = fields.map(function (f) {
+        var val = trimmed(v[f.key]);
+        var cls = f.key === "name" ? ' class="cell-name"' : "";
+        return "<td" + cls + ">" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</td>";
+      }).join("");
+      var ops = '<td class="op-col">' +
+        '<button class="btn btn-sm btn-ghost" data-act="device-edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
+        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button>' +
+        "</td>";
+      return '<tr data-device-id="' + escapeHtml(d.id) + '" data-id="' + escapeHtml(d.id) + '" data-act="open-device">' + cells + ops + "</tr>";
+    }).join("");
+    return '<table class="device-table"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table>";
   }
   function manageListHTML() {
     if (!state.devices.length) {
@@ -1695,23 +1728,23 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     }
     var groups = groupDevices(list, state.fields, state.prefs.sort);
     var collapsed = state.prefs.collapsed || {};
-    return groups.map(function (g) {
+    return '<div class="tree">' + groups.map(function (g) {
       var subs = g.deptList.map(function (sg) {
         var sk = g.key + "||" + sg.key;
-        return '<div class="subgroup' + (collapsed[sk] ? " collapsed" : "") + '" data-sub="' + escapeHtml(sk) + '">' +
-          '<div class="subgroup-head" data-act="toggle-subgroup" data-key="' + escapeHtml(sk) + '">' +
+        return '<div class="tree-dept' + (collapsed[sk] ? " collapsed" : "") + '" data-sub="' + escapeHtml(sk) + '">' +
+          '<div class="tree-node tree-dept-node" data-act="toggle-subgroup" data-key="' + escapeHtml(sk) + '">' +
           chevron() +
-          '<span class="subgroup-name">' + escapeHtml(sg.name || "未分类部门") + "</span>" +
-          '<span class="subgroup-count">' + sg.count + " 台</span></div>" +
-          '<div class="subgroup-body">' + sg.devices.map(deviceRowHTML).join("") + "</div></div>";
+          '<span class="tree-label">' + escapeHtml(sg.name || "未分类部门") + "</span>" +
+          '<span class="tree-count">' + sg.count + " 台</span></div>" +
+          '<div class="tree-table-wrap">' + deviceTableHTML(sg.devices) + "</div></div>";
       }).join("");
-      return '<div class="group' + (collapsed[g.key] ? " collapsed" : "") + '" data-group="' + escapeHtml(g.key) + '">' +
-        '<div class="group-head" data-act="toggle-group" data-key="' + escapeHtml(g.key) + '">' +
+      return '<div class="tree-group' + (collapsed[g.key] ? " collapsed" : "") + '" data-group="' + escapeHtml(g.key) + '">' +
+        '<div class="tree-node tree-division" data-act="toggle-group" data-key="' + escapeHtml(g.key) + '">' +
         chevron() +
-        '<span class="group-name">' + escapeHtml(g.name || "未分类分部") + "</span>" +
-        '<span class="group-count">' + g.count + " 台 · " + g.deptList.length + " 个部门</span></div>" +
-        '<div class="group-card">' + subs + "</div></div>";
-    }).join("");
+        '<span class="tree-label">' + escapeHtml(g.name || "未分类分部") + "</span>" +
+        '<span class="tree-count">' + g.count + " 台 · " + g.deptList.length + " 个部门</span></div>" +
+        '<div class="tree-children">' + subs + "</div></div>";
+    }).join("") + "</div>";
   }
   function allCollapseKeys() {
     var keys = [];
@@ -1958,7 +1991,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       renderManageList();
     }
     var safe = String(key).replace(/["\\]/g, "\\$&");
-    var el = document.querySelector('.group[data-group="' + safe + '"]');
+    var el = document.querySelector('.tree-group[data-group="' + safe + '"]');
     if (el) {
       try { el.scrollIntoView({ block: "center" }); } catch (e) {}
       el.style.outline = "2px solid var(--brand)";
@@ -2202,26 +2235,26 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       required: false, order: 5, enabled: true, builtin: false, options: []
     });
     var rows = [
-      ["三楼打印机A", "张三", "192.168.1.21", "行政部", "总部", "HP M404dn"],
-      ["四楼打印机B", "李四", "192.168.1.22", "行政部", "总部", "HP M405dn"],
-      ["财务电脑01", "王五", "192.168.1.45", "财务部", "总部", "ThinkPad T14"],
-      ["财务电脑02", "赵六", "192.168.1.46", "财务部", "总部", "ThinkPad T14"],
-      ["研发服务器", "孙七", "10.10.0.8", "研发部", "总部", "Dell R740"],
-      ["测试机A", "周八", "10.10.0.21", "研发部", "总部", "组装机"],
-      ["前台电脑", "吴九", "192.168.2.11", "行政部", "分公司A", "Dell 3090"],
-      ["会议室投影", "郑十", "192.168.2.30", "行政部", "分公司A", "Epson CB-X06"],
-      ["仓库扫码枪", "钱一", "192.168.2.51", "仓储部", "分公司A", "Zebra DS2208"],
-      ["仓库电脑", "钱一", "192.168.2.52", "仓储部", "分公司A", "Dell 3080"],
-      ["门店收银机", "冯二", "172.20.1.10", "门店部", "分公司B", "商米 T2"],
-      ["门店路由器", "陈三", "172.20.1.1", "门店部", "分公司B", "TP-Link AX3000"],
-      ["备用笔记本", "", "192.168.2.66", "行政部", "分公司A", "ThinkPad X1"],
-      ["老旧打印机", "", "", "", "", "HP 1020"]
+      ["三楼打印机A", "张三", "192.168.1.21", "行政部", "总部", "HP M404dn", "打印机"],
+      ["四楼打印机B", "李四", "192.168.1.22", "行政部", "总部", "HP M405dn", "打印机"],
+      ["财务电脑01", "王五", "192.168.1.45", "财务部", "总部", "ThinkPad T14", "笔记本"],
+      ["财务电脑02", "赵六", "192.168.1.46", "财务部", "总部", "ThinkPad T14", "笔记本"],
+      ["研发服务器", "孙七", "10.10.0.8", "研发部", "总部", "Dell R740", "服务器"],
+      ["测试机A", "周八", "10.10.0.21", "研发部", "总部", "组装机", "台式机"],
+      ["前台电脑", "吴九", "192.168.2.11", "行政部", "分公司A", "Dell 3090", "台式机"],
+      ["会议室投影", "郑十", "192.168.2.30", "行政部", "分公司A", "Epson CB-X06", "其他"],
+      ["仓库扫码枪", "钱一", "192.168.2.51", "仓储部", "分公司A", "Zebra DS2208", "其他"],
+      ["仓库电脑", "钱一", "192.168.2.52", "仓储部", "分公司A", "Dell 3080", "台式机"],
+      ["门店收银机", "冯二", "172.20.1.10", "门店部", "分公司B", "商米 T2", "其他"],
+      ["门店路由器", "陈三", "172.20.1.1", "门店部", "分公司B", "TP-Link AX3000", "网络设备"],
+      ["备用笔记本", "", "192.168.2.66", "行政部", "分公司A", "ThinkPad X1", "笔记本"],
+      ["老旧打印机", "", "", "", "", "HP 1020", "打印机"]
     ];
     var now = nowISO();
     rows.forEach(function (r, i) {
       state.devices.push({
         id: "d_demo_" + i,
-        values: { name: r[0], user: r[1], ip: r[2], dept: r[3], division: r[4], f_demo_model: r[5] },
+        values: { name: r[0], user: r[1], ip: r[2], dept: r[3], division: r[4], f_demo_model: r[5], deviceType: r[6] },
         createdAt: now,
         updatedAt: now
       });

@@ -478,43 +478,47 @@
     L.ops.addDevice({ name: "电脑D", user: "赵六", ip: "10.0.0.4", dept: "市场部", division: "分公司A" });
   }
   function groupByName(name) {
-    var els = document.querySelectorAll(".group");
+    var els = document.querySelectorAll(".tree-group");
     for (var i = 0; i < els.length; i++) {
-      var n = els[i].querySelector(".group-name");
+      var n = els[i].querySelector(".tree-division .tree-label");
       if (n && n.textContent === name) return els[i];
     }
     return null;
   }
   function rowNames(root) {
-    return Array.prototype.map.call(root.querySelectorAll(".device-name"), function (e) { return e.textContent; });
+    return Array.prototype.map.call(root.querySelectorAll("tr[data-device-id] .cell-name"), function (e) { return e.textContent; });
   }
   function rowByName(name) {
-    var rows = document.querySelectorAll(".device-row");
+    var rows = document.querySelectorAll("tr[data-device-id]");
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].querySelector(".device-name").textContent === name) return rows[i];
+      var c = rows[i].querySelector(".cell-name");
+      if (c && c.textContent === name) return rows[i];
     }
     return null;
   }
 
-  T("P3-01", "按分部、部门两级分组展示", function () {
+  T("P3-01", "分部与部门按树状结构展示，设备以表格呈现", function () {
     seedFour();
     go("manage");
-    eq(document.querySelectorAll(".group").length, 2, "应有 2 个分部");
+    eq(document.querySelectorAll(".tree-group").length, 2, "应有 2 个分部节点");
     var hq = groupByName("总部");
-    ok(!!hq, "应有总部");
-    eq(hq.querySelectorAll(".subgroup").length, 2, "总部下应有 2 个部门");
-    eq(hq.querySelectorAll(".device-row").length, 2);
-    ok(hq.querySelector(".group-count").textContent.indexOf("2 台") >= 0, "组标题应显示台数");
-    eq(document.querySelectorAll(".device-row").length, 4);
+    ok(!!hq, "应有总部节点");
+    eq(hq.querySelectorAll(".tree-dept").length, 2, "总部下应有 2 个部门节点");
+    eq(hq.querySelectorAll("tr[data-device-id]").length, 2);
+    ok(hq.querySelector(".tree-count").textContent.indexOf("2 台") >= 0, "分部节点应显示台数");
+    eq(document.querySelectorAll("tr[data-device-id]").length, 4);
+    var ths = Array.prototype.map.call(hq.querySelectorAll(".device-table th"), function (e) { return e.textContent; });
+    ok(ths.indexOf("设备名称") >= 0 && ths.indexOf("设备类型") >= 0, "表头应包含设备字段");
+    ok(ths.indexOf("操作") >= 0, "表头应包含操作列");
   });
 
   T("P3-02", "未填分部的设备归入未分类且排最后", function () {
     seedFour();
     L.ops.addDevice({ name: "散机E", dept: "行政部" });
     go("manage");
-    var groups = document.querySelectorAll(".group");
-    eq(groups[groups.length - 1].querySelector(".group-name").textContent, "未分类分部");
-    ok(groups[groups.length - 1].querySelector(".device-name").textContent.indexOf("散机E") >= 0);
+    var groups = document.querySelectorAll(".tree-group");
+    eq(groups[groups.length - 1].querySelector(".tree-division .tree-label").textContent, "未分类分部");
+    ok(groups[groups.length - 1].textContent.indexOf("散机E") >= 0);
   });
 
   T("P3-03", "有分部无部门时出现未分类部门", function () {
@@ -522,14 +526,13 @@
     L.ops.addDevice({ name: "临时机", division: "总部" });
     go("manage");
     var hq = groupByName("总部");
-    eq(hq.querySelector(".subgroup-name").textContent, "未分类部门");
+    eq(hq.querySelector(".tree-dept .tree-label").textContent, "未分类部门");
   });
 
   T("P3-04", "分组折叠且状态被记住", function () {
     seedFour();
     go("manage");
-    var hq = groupByName("总部");
-    hq.querySelector(".group-head").click();
+    groupByName("总部").querySelector(".tree-division").click();
     ok(groupByName("总部").classList.contains("collapsed"), "应折叠");
     var keys = Object.keys(L.state.prefs.collapsed);
     ok(keys.length > 0, "折叠状态应被记录");
@@ -542,10 +545,10 @@
     seedFour();
     go("manage");
     clickAct("manage-expand");
-    eq(document.querySelectorAll(".group.collapsed").length, 2, "应全部折叠");
+    eq(document.querySelectorAll(".tree-group.collapsed").length, 2, "应全部折叠");
     ok(document.querySelector('[data-act="manage-expand"]').textContent === "全部展开");
     clickAct("manage-expand");
-    eq(document.querySelectorAll(".group.collapsed").length, 0, "应全部展开");
+    eq(document.querySelectorAll(".tree-group.collapsed").length, 0, "应全部展开");
   });
 
   T("P3-06", "排序可按名称与最近更新切换", function () {
@@ -553,7 +556,7 @@
     L.ops.addDevice({ name: "甲机", dept: "行政部", division: "总部" });
     L.ops.addDevice({ name: "乙机", dept: "行政部", division: "总部" });
     go("manage");
-    eq(rowNames(document.querySelector(".subgroup")), ["甲机", "乙机"], "默认按名称排序");
+    eq(rowNames(document.querySelector(".tree-dept")), ["甲机", "乙机"], "默认按名称排序");
     L.commit(function (s) {
       s.devices.forEach(function (d) {
         d.updatedAt = d.values.name === "甲机" ? "2026-01-01T00:00:00.000Z" : "2026-12-05T00:00:00.000Z";
@@ -563,19 +566,19 @@
     var sel = document.querySelector("[data-mg-sort]");
     sel.value = "updated";
     sel.dispatchEvent(new Event("change", { bubbles: true }));
-    eq(rowNames(document.querySelector(".subgroup"))[0], "乙机", "最近更新的应排前面");
+    eq(rowNames(document.querySelector(".tree-dept"))[0], "乙机", "最近更新的应排前面");
     eq(L.state.prefs.sort, "updated");
   });
 
-  T("P3-07", "本页筛选保留分组并隐藏空组", function () {
+  T("P3-07", "本页筛选保留树结构并隐藏空节点", function () {
     seedFour();
     go("manage");
     var f = document.querySelector("[data-mg-filter]");
     f.value = "打印机";
     f.dispatchEvent(new Event("input", { bubbles: true }));
-    eq(document.querySelectorAll(".device-row").length, 2);
-    eq(document.querySelectorAll(".group").length, 2, "两个分部各有一个部门命中");
-    ok(document.querySelectorAll(".subgroup").length === 2);
+    eq(document.querySelectorAll("tr[data-device-id]").length, 2);
+    eq(document.querySelectorAll(".tree-group").length, 2, "两个分部各有一个部门命中");
+    ok(document.querySelectorAll(".tree-dept").length === 2);
     f.value = "不存在的关键词";
     f.dispatchEvent(new Event("input", { bubbles: true }));
     ok(document.querySelector(".empty-title").textContent.indexOf("没有符合") >= 0);
@@ -609,6 +612,7 @@
     eq(d.values.user, "钱七");
     eq(L.core.readState(L.store).devices.filter(function (x) { return x.values.name === "打印机A"; })[0].values.user, "钱七");
     ok(document.querySelector(".drawer").textContent.indexOf("钱七") >= 0, "抽屉应显示新值");
+    ok(rowByName("打印机A").textContent.indexOf("钱七") >= 0, "表格应显示新值");
   });
 
   T("P3-10", "删除设备需确认，确认后移除", function () {
@@ -621,28 +625,28 @@
     document.querySelector('[data-modal-action="ok"]').click();
     eq(L.state.devices.length, 3);
     ok(!document.querySelector(".drawer"), "抽屉应关闭");
-    eq(document.querySelectorAll(".device-row").length, 3);
+    eq(document.querySelectorAll("tr[data-device-id]").length, 3);
     eq(L.core.readState(L.store).devices.length, 3);
   });
 
   T("P3-11", "取消删除不改变数据", function () {
     seedFour();
     go("manage");
-    document.querySelector(".device-row").click();
+    document.querySelector("tr[data-device-id]").click();
     document.querySelector(".drawer [data-act='device-delete']").click();
     document.querySelector('[data-modal-action="cancel"]').click();
     eq(L.state.devices.length, 4);
-    eq(document.querySelectorAll(".device-row").length, 4);
+    eq(document.querySelectorAll("tr[data-device-id]").length, 4);
   });
 
   T("P3-12", "删除后空的部门分组消失", function () {
     reset();
     L.ops.addDevice({ name: "唯一设备", dept: "行政部", division: "总部" });
     go("manage");
-    document.querySelector(".device-row").click();
+    document.querySelector("tr[data-device-id]").click();
     document.querySelector(".drawer [data-act='device-delete']").click();
     document.querySelector('[data-modal-action="ok"]').click();
-    eq(document.querySelectorAll(".group").length, 0, "空的组应消失");
+    eq(document.querySelectorAll(".tree-group").length, 0, "空的组应消失");
     ok(document.querySelector(".empty-title"), "应显示空状态");
   });
 
@@ -653,6 +657,46 @@
     document.querySelector("[data-act='manage-add']").click();
     fireHash();
     eq(L.ui.route, "register");
+  });
+
+  T("P3-14", "表格逐列展示设备的全部登记项", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    L.ops.addDevice({
+      name: "主机", deviceType: "台式机", user: "张三", ip: "10.0.0.9",
+      dept: "行政部", division: "总部", [f.key]: "T480"
+    });
+    go("manage");
+    var row = document.querySelector("tr[data-device-id]");
+    var labels = Array.prototype.map.call(document.querySelectorAll(".device-table th"), function (e) { return e.textContent; });
+    var cells = Array.prototype.map.call(row.querySelectorAll("td"), function (e) { return e.textContent.trim(); });
+    eq(cells.length, labels.length, "单元格数应与表头列数一致");
+    eq(cells[labels.indexOf("设备类型")], "台式机");
+    eq(cells[labels.indexOf("设备型号")], "T480");
+    eq(cells[labels.indexOf("使用人")], "张三");
+    eq(cells[labels.indexOf("IP地址")], "10.0.0.9");
+    eq(cells[labels.indexOf("所属部门")], "行政部");
+  });
+
+  T("P3-15", "表格区域可横向滚动", function () {
+    seedFour();
+    go("manage");
+    var wrap = document.querySelector(".tree-table-wrap");
+    ok(!!wrap, "应有表格容器");
+    eq(getComputedStyle(wrap).overflowX, "auto");
+    ok(document.querySelector(".device-table").offsetWidth > 0);
+  });
+
+  T("P3-16", "部门节点可折叠并隐藏表格", function () {
+    seedFour();
+    go("manage");
+    document.querySelector(".tree-dept .tree-dept-node").click();
+    var dept = document.querySelector(".tree-dept");
+    ok(dept.classList.contains("collapsed"), "部门应折叠");
+    eq(getComputedStyle(dept.querySelector(".tree-table-wrap")).display, "none", "表格应隐藏");
+    dept.querySelector(".tree-dept-node").click();
+    ok(!document.querySelector(".tree-dept").classList.contains("collapsed"), "再次点击应展开");
+    ok(document.querySelector("tr[data-device-id]"), "表格应重新显示");
   });
 
   /* ---------------- P4 首页总览 ---------------- */
@@ -768,7 +812,7 @@
     target.click();
     fireHash();
     eq(L.ui.route, "manage");
-    var g = document.querySelector('.group[data-group="总部"]');
+    var g = document.querySelector('.tree-group[data-group="总部"]');
     ok(!!g, "应定位到总部");
     ok(!g.classList.contains("collapsed"), "目标分部应展开");
   });
@@ -943,7 +987,7 @@
     eq(statNums()[0], "1台");
     ok(document.querySelector('.div-row[data-key="总部"]'), "分部概览应更新");
     go("manage");
-    eq(document.querySelectorAll(".group").length, 1);
+    eq(document.querySelectorAll(".tree-group").length, 1);
   });
 
   T("P5-10", "恢复未知字段值会被丢弃且默认项补齐", function () {
@@ -985,7 +1029,7 @@
     document.querySelector('[data-modal-action="ok"]').click();
     eq(L.state.fields.filter(function (f) { return f.key === "dept"; })[0].enabled, false);
     go("manage");
-    ok(document.querySelector(".subgroup-name").textContent.indexOf("未分类部门") >= 0);
+    ok(document.querySelector(".tree-dept .tree-label").textContent.indexOf("未分类部门") >= 0);
   });
 
   T("P6-03", "导出按钮触发下载且文件名正确", function () {
@@ -1026,12 +1070,12 @@
     var t0 = performance.now();
     go("manage");
     var t1 = performance.now();
-    ok(document.querySelectorAll(".group").length === 3, "应分成 3 个分部");
+    ok(document.querySelectorAll(".tree-group").length === 3, "应分成 3 个分部");
     var f = document.querySelector("[data-mg-filter]");
     f.value = "设备1";
     f.dispatchEvent(new Event("input", { bubbles: true }));
     var t2 = performance.now();
-    ok(document.querySelectorAll(".device-row").length > 0, "筛选应有结果");
+    ok(document.querySelectorAll("tr[data-device-id]").length > 0, "筛选应有结果");
     var renderMs = t1 - t0, searchMs = t2 - t1;
     ok(renderMs < 2000, "1000 台渲染耗时过长：" + Math.round(renderMs) + "ms");
     ok(searchMs < 2000, "1000 台筛选耗时过长：" + Math.round(searchMs) + "ms");
@@ -1108,7 +1152,7 @@
     ok(a.ok && b.ok, "同名设备应都能保存");
     eq(L.state.devices.length, 2);
     go("manage");
-    eq(document.querySelectorAll(".device-row").length, 2);
+    eq(document.querySelectorAll("tr[data-device-id]").length, 2);
   });
 
   T("P5-11", "恢复预览点取消不改动数据", function () {
