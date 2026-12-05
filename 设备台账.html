@@ -42,16 +42,31 @@ a{color:inherit;text-decoration:none}
 .nav-item:hover{background:#f3f5f9}
 .nav-item.active{background:var(--brand-weak);color:var(--brand);font-weight:600}
 .nav-item svg{width:18px;height:18px;flex:0 0 18px;opacity:.85}
-.nav-chev{margin-left:auto;display:flex;align-items:center;color:var(--muted);transition:transform .15s;padding:2px}
+.nav-chev{margin-left:auto;display:flex;align-items:center;color:var(--muted);transition:transform .15s;padding:2px;border-radius:5px}
+.nav-chev:hover{background:#eef1f6}
 .nav-parent.open .nav-chev{transform:rotate(180deg)}
-.nav-sub{display:flex;flex-direction:column;gap:1px;padding:0 0 6px 6px}
+.nav-sub{display:flex;flex-direction:column;background:#f7f9fc;border:1px solid #edf0f5;border-radius:10px;margin:0 0 8px 2px;padding:6px}
 .nav-sub[hidden]{display:none!important}
-.nav-sub-head{padding:2px 4px 4px;display:flex;justify-content:flex-end}
-.nav-sub .gt-node,.nav-sub .gt-row{font-size:13px;padding:5px 7px;border-radius:6px;gap:6px}
-.nav-sub .gt-children{margin-left:6px;padding-left:4px}
-.nav-sub .gt-count{font-size:11.5px}
-.nav-sub .chev{width:12px;height:12px}
-.nav-sub .gt-node.selected,.nav-sub .gt-row.selected{background:var(--brand-weak);color:var(--brand);font-weight:600}
+.nav-sub-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 5px}
+.nav-sub-title{font-size:11px;font-weight:600;letter-spacing:.6px;color:#98a1b0}
+.nav-mini{border:1px solid var(--line);background:#fff;color:#6b7280;font-size:11px;line-height:18px;padding:0 7px;border-radius:6px;cursor:pointer}
+.nav-mini:hover{background:#f1f4f9;color:#374151}
+.nav-tree{display:flex;flex-direction:column;gap:1px}
+.nav-tree .gt-node,.nav-tree .gt-row{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;font-size:13px;color:#374151;cursor:pointer}
+.nav-tree .gt-node:hover,.nav-tree .gt-row:hover{background:#eef2f8}
+.nav-tree .gt-node.selected,.nav-tree .gt-row.selected{background:#e6efff;color:var(--brand);font-weight:600}
+.nav-tree .gt-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-tree .gt-count{margin-left:auto;min-width:24px;text-align:center;font-size:11px;font-weight:500;color:#6b7280;background:#e9edf4;border-radius:999px;padding:0 6px;line-height:17px}
+.nav-tree .selected .gt-count{background:#fff;color:var(--brand)}
+.nav-tree .gt-all-ico{width:14px;height:14px;flex:0 0 14px;color:#8b94a5}
+.nav-tree .selected .gt-all-ico{color:var(--brand)}
+.nav-tree .gt-children{margin:1px 0 2px 9px;border-left:1px dashed #d7dde8;padding-left:7px;display:flex;flex-direction:column;gap:1px}
+.nav-tree .gt-div-row .gt-label{font-weight:600}
+.nav-tree .gt-dept-row .gt-label{font-weight:400;color:#4b5563}
+.nav-tree .gt-dot{width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#c6ccd8}
+.nav-tree .gt-toggle{border:0;background:none;padding:0;width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:#8b94a5;cursor:pointer;flex:0 0 14px}
+.nav-tree .gt-toggle:hover{color:#374151}
+.nav-tree .chev{width:11px;height:11px}
 .sidebar-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 .save-hint{font-size:12.5px;color:var(--muted);padding:0 8px 10px}
 .save-hint b{font-weight:600;color:#4b5563}
@@ -804,10 +819,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     sub.hidden = !open;
     if (open) {
       sub.innerHTML =
-        '<div class="nav-sub-head">' +
-        '<button class="btn btn-sm btn-ghost" data-act="manage-expand" style="padding:0 6px">' +
+        '<div class="nav-sub-head"><span class="nav-sub-title">设备分组</span>' +
+        '<button class="nav-mini" data-act="manage-expand">' +
         (anyCollapsedNow() ? "全部展开" : "全部折叠") + "</button></div>" +
-        '<div id="nav-tree-box">' + manageTreeHTML() + "</div>";
+        '<div id="nav-tree-box" class="nav-tree">' + manageTreeHTML() + "</div>";
     }
   }
   function render() {
@@ -1981,6 +1996,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var c = state.prefs.collapsed || {};
     var html = '<div class="gt-node' + ((ui.manageNode || "all") === "all" ? " selected" : "") +
       '" data-act="pick-node" data-node="all">' +
+      '<svg class="gt-all-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="1.6"/></svg>' +
       '<span class="gt-label">全部设备</span><span class="gt-count">' + state.devices.length + "</span></div>";
     groups.forEach(function (g) {
       var divName = g.name || "未分类分部";
@@ -1996,6 +2012,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
           var sk = "dept:" + encodeURIComponent(g.key + "||" + sg.key);
           return '<div class="gt-row gt-dept-row' + ((ui.manageNode || "") === sk ? " selected" : "") +
             '" data-act="pick-node" data-node="' + escapeHtml(sk) + '">' +
+            '<span class="gt-dot"></span>' +
             '<span class="gt-label">' + escapeHtml(sg.name || "未分类部门") + "</span>" +
             '<span class="gt-count">' + sg.count + "</span></div>";
         }).join("") + "</div></div>";
