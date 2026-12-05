@@ -1143,7 +1143,6 @@
     ok(document.querySelector(".modal-mask"), "应弹出提示");
     ok(document.querySelector(".modal-body").textContent.indexOf("未分类") >= 0, "应提示分组变化");
     document.querySelector('[data-modal-action="ok"]').click();
-    clickAct("settings-save");
     eq(L.state.fields.filter(function (f) { return f.key === "dept"; })[0].enabled, false);
     go("manage");
     ok(document.querySelector("#nav-manage-sub").textContent.indexOf("未分类部门") >= 0);
@@ -1356,47 +1355,28 @@
     ok(r.errors && r.errors.label, "应返回名称错误");
   });
 
-  T("P1-19", "设置修改需点保存才生效，放弃可还原", function () {
+  T("P1-19", "登记管理修改后立即保存", function () {
     reset();
     go("settings");
     document.querySelector('[data-row-field="fd_user"] [data-act="field-edit"]').click();
     document.querySelector(".modal [data-fm-label]").value = "负责人";
     document.querySelector('[data-modal-action="save"]').click();
-    ok(document.querySelector(".settings-bar .dirty"), "应提示有未保存的修改");
-    ok(document.querySelector('[data-row-field="fd_user"]').textContent.indexOf("负责人") >= 0, "表格应显示草稿值");
-    eq(L.state.fields.filter(function (f) { return f.key === "user"; })[0].label, "使用人", "未保存前不应写入");
-    clickAct("settings-cancel");
-    ok(document.querySelector('[data-row-field="fd_user"]').textContent.indexOf("使用人") >= 0, "放弃后应还原");
-    ok(!document.querySelector(".settings-bar .dirty"), "放弃后应回到一致状态");
-    document.querySelector('[data-row-field="fd_user"] [data-act="field-edit"]').click();
-    document.querySelector(".modal [data-fm-label]").value = "负责人";
-    document.querySelector('[data-modal-action="save"]').click();
-    clickAct("settings-save");
-    eq(L.state.fields.filter(function (f) { return f.key === "user"; })[0].label, "负责人");
+    eq(L.state.fields.filter(function (f) { return f.key === "user"; })[0].label, "负责人", "应已写入");
     go("register");
     var labels = Array.prototype.map.call(document.querySelectorAll("#reg-form .field label"), function (e) {
       return e.textContent.replace("*", "");
     });
-    ok(labels.indexOf("负责人") >= 0, "保存后登记表单应使用新名称");
+    ok(labels.indexOf("负责人") >= 0, "登记表单应使用新名称");
   });
 
-  T("P1-20", "有未保存修改时离开设置页会提示", function () {
+  T("P1-20", "预设管理修改后立即保存", function () {
     reset();
     go("settings");
-    document.querySelector('[data-row-field="fd_user"] [data-act="field-edit"]').click();
-    document.querySelector(".modal [data-fm-label]").value = "负责人";
+    document.querySelector('[data-act="preset-edit"][data-kind="division"]').click();
+    document.querySelector(".modal [data-opt]").value = "分公司C";
     document.querySelector('[data-modal-action="save"]').click();
-    L.navigate("home");
-    ok(document.querySelector(".modal-mask"), "应提示放弃修改");
-    document.querySelector('[data-modal-action="cancel"]').click();
-    eq(L.ui.route, "settings");
-    ok(document.querySelector(".settings-bar .dirty"), "取消后仍是未保存状态");
-    L.navigate("home");
-    document.querySelector('[data-modal-action="ok"]').click();
-    fireHash();
-    eq(L.ui.route, "home");
-    go("settings");
-    ok(document.querySelector('[data-row-field="fd_user"]').textContent.indexOf("使用人") >= 0, "放弃后应还原");
+    eq(L.state.presets.division, ["分公司C"]);
+    eq(L.core.readState(L.store).presets.division, ["分公司C"]);
   });
 
   T("P1-21", "删除带数据的默认项会连带清除数据", function () {
@@ -1417,7 +1397,6 @@
     ok(document.querySelector(".modal-mask"), "应弹出确认");
     ok(document.querySelector(".modal-body").textContent.indexOf("未命名") >= 0, "应提示名称列影响");
     document.querySelector('[data-modal-action="ok"]').click();
-    clickAct("settings-save");
     eq(L.state.fields.filter(function (f) { return f.key === "name"; }).length, 0);
     go("register");
     eq(document.querySelector('[data-field="name"]'), null, "登记表单不应再有设备名称");
@@ -1443,7 +1422,6 @@
     var inputs = document.querySelectorAll(".modal [data-opt]");
     inputs[0].value = "财务部";
     document.querySelector('[data-modal-action="save"]').click();
-    clickAct("settings-save");
     eq(L.state.presets.dept, ["财务部"]);
     go("register");
     var d = document.querySelector('[data-field="dept"]');

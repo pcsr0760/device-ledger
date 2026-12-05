@@ -1218,16 +1218,19 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       "</div>";
   }
   function viewSettings() {
-    ensureSettingsDraft();
-    var fields = sortedFields(ui.draft.fields);
+    var fields = sortedFields(state.fields);
     var rows = fields.map(function (f, i) {
       var acts = [];
       if (canMove(fields, i, -1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-up" data-id="' + escapeHtml(f.id) + '">上移</button>');
       if (canMove(fields, i, 1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-down" data-id="' + escapeHtml(f.id) + '">下移</button>');
       if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-toggle" data-id="' + escapeHtml(f.id) + '">' + (f.enabled ? "停用" : "启用") + "</button>");
       if (f.type === "select") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-options" data-id="' + escapeHtml(f.id) + '">选项</button>');
-      if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
-      if (f.key === "name") acts.push('<span class="muted small" style="margin-right:4px">名称不可改名</span>');
+      if (["name", "dept", "division"].indexOf(f.key) < 0) {
+        acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
+      }
+      if (["name", "dept", "division"].indexOf(f.key) >= 0) {
+        acts.push('<span class="muted small" style="margin-right:4px">预设维护</span>');
+      }
       acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
       return '<tr data-row-field="' + escapeHtml(f.id) + '">' +
         '<td class="num">' + (i + 1) + "</td>" +
@@ -1237,15 +1240,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<td><span class="badge ' + (f.enabled ? "badge-ok" : "badge-off") + '">' + (f.enabled ? "启用" : "停用") + "</span></td>" +
         '<td>' + acts.join(" ") + "</td></tr>";
     }).join("");
-    return '<div class="settings-bar">' +
-      '<div class="small"><b>登记项</b> <span class="' + (ui.draftDirty ? "dirty" : "muted") + '" data-dirty-hint>' +
-      (ui.draftDirty ? "有未保存的修改" : "已与保存内容一致") + "</span></div>" +
-      '<span class="spacer"></span>' +
-      '<button class="btn" data-act="settings-cancel">放弃修改</button>' +
-      '<button class="btn btn-primary" data-act="settings-save">保存</button>' +
-      "</div>" +
-      '<div class="card">' +
-      '<div class="card-head"><div class="card-title">登记项</div>' +
+    return '<div class="card">' +
+      '<div class="card-head"><div class="card-title">登记管理</div>' +
       '<button class="btn btn-primary btn-sm" data-act="field-add">＋ 新增登记项</button></div>' +
       '<table class="table"><thead><tr><th class="num">顺序</th><th>名称</th><th>类型</th><th>必填</th><th>状态</th><th>操作</th></tr></thead>' +
       "<tbody>" + rows + "</tbody></table></div>" +
@@ -1262,14 +1258,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<span class="muted small">' + n + " 项</span>" +
         '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + p[0] + '">管理</button></div>';
     }).join("");
-    return '<div class="card mt16"><div class="card-head"><div class="card-title">预设选项</div></div>' +
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">预设管理</div></div>' +
       '<div class="card-body">' + rows +
       '<div class="small muted mt8">预设会出现在登记时的输入建议里，也可以直接输入预设之外的新值。</div></div></div>';
   }
 
   function openPresetModal(kind) {
     var names = { type: "设备类型", dept: "部门", division: "分部" };
-    var list = (ui.draft.presets[kind] || []).slice();
+    var list = (state.presets[kind] || []).slice();
     var rows = list.length ? list.map(optionRowHTML).join("") : optionRowHTML("");
     var inst = openModal({
       title: "管理" + names[kind] + "预设",
@@ -1283,11 +1279,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             var vals = Array.prototype.map.call(inst.el.querySelectorAll("[data-opt]"), function (i) { return i.value; });
             var clean = uniq(vals);
             if (!clean.length) { toast("至少保留一个预设值", "err"); return false; }
-            ui.draft.presets[kind] = clean;
-            ui.draftDirty = true;
+            var r = commit(function (s) { s.presets[kind] = clean; });
+            if (!r.ok) { toast("保存失败", "err"); return false; }
             close();
             refresh();
-            toast("预设已更新，点「保存」后生效");
+            toast("已保存");
           }
         }
       ]
