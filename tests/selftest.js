@@ -1476,6 +1476,36 @@
     ok(text.indexOf("所属分部") >= 0, "应显示所属分部");
   });
 
+  T("P1-27", "预设数量显示正确", function () {
+    reset();
+    go("settings");
+    var card = Array.prototype.filter.call(document.querySelectorAll(".card"), function (c) {
+      return c.textContent.indexOf("预设管理") >= 0;
+    })[0];
+    ok(!!card, "应有预设管理卡片");
+    ok(card.textContent.indexOf("6 项") >= 0, "设备类型应有 6 项");
+    ok(card.textContent.indexOf("0 项") >= 0, "部门/分部默认应为 0 项");
+  });
+
+  T("P1-28", "预设组可重命名并同步登记管理", function () {
+    reset();
+    go("settings");
+    document.querySelector('[data-act="preset-rename"][data-kind="dept"]').click();
+    var input = document.querySelector("[data-preset-name]");
+    input.value = "使用部门";
+    document.querySelector('[data-modal-action="save"]').click();
+    eq(L.state.fields.filter(function (f) { return f.key === "dept"; })[0].label, "使用部门");
+    var card = Array.prototype.filter.call(document.querySelectorAll(".card"), function (c) {
+      return c.textContent.indexOf("预设管理") >= 0;
+    })[0];
+    ok(card.textContent.indexOf("使用部门预设") >= 0, "预设行应显示新名称");
+    go("register");
+    var labels = Array.prototype.map.call(document.querySelectorAll("#reg-form .field label"), function (e) {
+      return e.textContent.replace("*", "");
+    });
+    ok(labels.indexOf("使用部门") >= 0, "登记表单应使用新名称");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

@@ -369,7 +369,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 .opt-row .input{flex:1}
 .preset-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .preset-row:last-child{border-bottom:0}
-.preset-row button{margin-left:auto}
 .settings-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow)}
 .dirty{color:#b45309;font-weight:600}
 .checkline{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
@@ -1264,14 +1263,48 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ["division", labelOf("division", "所属分部")]
     ];
     var rows = defs.map(function (p) {
-      var n = ((ui.draft && ui.draft.presets && ui.draft.presets[p[0]]) || []).length;
-      return '<div class="preset-row"><span>' + p[1] + "预设</span>" +
+      var n = ((state.presets && state.presets[p[0]]) || []).length;
+      return '<div class="preset-row"><span>' + escapeHtml(p[1]) + "预设</span>" +
         '<span class="muted small">' + n + " 项</span>" +
+        '<span class="spacer"></span>' +
+        '<button class="btn btn-sm btn-ghost" data-act="preset-rename" data-kind="' + p[0] + '">重命名</button>' +
         '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + p[0] + '">管理</button></div>';
     }).join("");
     return '<div class="card mt16"><div class="card-head"><div class="card-title">预设管理</div></div>' +
       '<div class="card-body">' + rows +
       '<div class="small muted mt8">预设会出现在登记时的输入建议里，也可以直接输入预设之外的新值。</div></div></div>';
+  }
+
+  function openPresetRename(kind) {
+    var keyMap = { type: "name", dept: "dept", division: "division" };
+    var key = keyMap[kind];
+    var f = state.fields.filter(function (x) { return x.key === key; })[0];
+    if (!f) return;
+    var inst = openModal({
+      title: "重命名预设",
+      body: '<div class="field"><label>名称</label>' +
+        '<input class="input" data-preset-name maxlength="20" value="' + escapeHtml(f.label) + '">' +
+        '<div class="hint">名称会同步到登记管理里的登记项。</div></div>',
+      actions: [
+        { key: "cancel", label: "取消" },
+        {
+          key: "save", label: "保存", kind: "primary", onClick: function (close) {
+            var v = trimmed(inst.el.querySelector("[data-preset-name]").value);
+            if (!v) { toast("请填写名称", "err"); return false; }
+            if (v.length > 20) { toast("名称最多 20 个字", "err"); return false; }
+            var dup = state.fields.some(function (x) { return x !== f && trimmed(x.label) === v; });
+            if (dup) { toast("已存在同名登记项", "err"); return false; }
+            var r = commit(function (s) {
+              s.fields.forEach(function (x) { if (x.key === key) x.label = v; });
+            });
+            if (!r.ok) { toast("保存失败", "err"); return false; }
+            close();
+            refresh();
+            toast("已保存");
+          }
+        }
+      ]
+    });
   }
 
   function openPresetModal(kind) {
@@ -1713,6 +1746,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     "settings-save": function () { saveSettingsDraft(); },
     "settings-cancel": function () { cancelSettingsDraft(); },
     "preset-edit": function (el) { openPresetModal(el.getAttribute("data-kind")); },
+    "preset-rename": function (el) { openPresetRename(el.getAttribute("data-kind")); },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
