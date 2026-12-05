@@ -133,16 +133,46 @@ a{color:inherit;text-decoration:none}
 .tree-table-wrap{padding:0 16px 14px 34px;overflow-x:auto}
 .tree-dept.collapsed .tree-table-wrap{display:none}
 .tree-dept.collapsed .chev{transform:rotate(-90deg)}
-.device-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:680px}
+.device-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
 .device-table th{text-align:left;padding:8px 10px;background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
 .device-table td{padding:9px 10px;border-bottom:1px solid #f0f2f6;color:#374151;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .device-table tr:last-child td{border-bottom:0}
 .device-table tbody tr{cursor:pointer}
 .device-table tbody tr:hover{background:#fafbfd}
 .device-table .cell-name{font-weight:600;color:#111827}
-.device-table .op-col{text-align:right;width:120px}
+.device-table .op-col{text-align:right;width:104px;position:sticky;right:0;background:#fff;box-shadow:-8px 0 10px -8px rgba(16,24,40,.18)}
+.device-table thead th.op-col{background:#f8fafc}
+.device-table tbody tr:hover .op-col{background:#fafbfd}
 .device-table .op-col .btn{margin-left:4px}
 .device-table td.op-col{white-space:nowrap}
+/* 设备管理：左树右表 */
+.manage-layout{display:grid;grid-template-columns:256px minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);font-weight:650;font-size:14.5px}
+.group-panel{position:sticky;top:12px}
+.group-search{padding:10px 12px;border-bottom:1px solid var(--line)}
+.group-search .input{height:32px;font-size:13.5px}
+.group-tree{padding:6px;max-height:calc(100vh - 200px);overflow:auto}
+.gt-node,.gt-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:14px;color:#374151}
+.gt-node:hover,.gt-row:hover{background:#f5f7fb}
+.gt-node.selected,.gt-row.selected{background:var(--brand-weak);color:var(--brand);font-weight:600}
+.gt-count{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+.gt-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt-children{margin-left:14px;border-left:1px solid var(--line);padding-left:6px}
+.gt-div.collapsed .gt-children{display:none}
+.gt-div.collapsed .chev{transform:rotate(-90deg)}
+.gt-toggle{border:0;background:none;padding:1px;cursor:pointer;color:var(--muted);display:flex;align-items:center}
+.gt-toggle:hover{color:#111827}
+.gt-div-row .gt-label{font-weight:600}
+.table-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.table-title{font-size:15px;font-weight:650}
+.table-title .muted{font-weight:400;font-size:13px}
+.tools-row{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tools-row .input{height:32px;font-size:13.5px}
+.table-scroll{overflow:auto;max-height:calc(100vh - 270px)}
+.device-table thead th{position:sticky;top:0;z-index:2}
+.device-table th.idx,.device-table td.idx{width:52px;text-align:center;color:var(--muted-2)}
+@media (max-width:1080px){.manage-layout{grid-template-columns:220px minmax(0,1fr)}}
 
 /* ---------- 设备结果行 ---------- */
 .device-row{
@@ -723,6 +753,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     dirty: false,
     pendingFocus: null,
     focusDivision: "",
+    manageNode: "all",
+    groupQuery: "",
     draft: null,
     draftDirty: false
   };
@@ -751,6 +783,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     renderSidebar();
     renderNav();
     document.getElementById("page-title").textContent = PAGE_TITLES[ui.route] || PAGE_TITLES.home;
+    if (ui.route === "manage" && ui.focusDivision) {
+      ui.manageNode = "div:" + ui.focusDivision;
+      ui.focusDivision = "";
+    }
     var fn = VIEWS[ui.route] || VIEWS.home;
     var view = document.getElementById("view");
     if (fn) view.innerHTML = fn();
@@ -760,7 +796,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       var el = document.querySelector('[data-field="' + key + '"]');
       if (el) { el.focus(); if (el.select && el.type === "text") el.select(); }
     }
-    if (ui.route === "manage" && ui.focusDivision) applyFocusDivision();
   }
   function refresh() { render(); }
 
@@ -1049,17 +1084,27 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function viewManage() {
     var sort = state.prefs.sort === "updated" ? "updated" : "name";
-    return '<div class="toolbar">' +
-      '<input class="input grow" data-mg-filter placeholder="筛选：名称、使用人、IP、部门、分部" value="' + escapeHtml(ui.manageQuery) + '" style="max-width:420px">' +
-      '<select class="input" data-mg-sort style="width:150px">' +
-        '<option value="name"' + (sort === "name" ? " selected" : "") + ">按设备名称</option>" +
-        '<option value="updated"' + (sort === "updated" ? " selected" : "") + ">按最近更新</option>" +
-      "</select>" +
-      '<button class="btn btn-sm" data-act="manage-expand">' + (anyCollapsedNow() ? "全部展开" : "全部折叠") + "</button>" +
-      '<span class="spacer"></span>' +
-      '<button class="btn btn-primary" data-act="manage-add">＋ 登记设备</button>' +
+    return '<div class="manage-layout">' +
+      '<div class="panel group-panel">' +
+      '<div class="panel-head"><span>设备分组</span>' +
+      '<button class="btn btn-sm btn-ghost" data-act="manage-expand">' + (anyCollapsedNow() ? "全部展开" : "全部折叠") + "</button></div>" +
+      '<div class="group-search"><input class="input" data-mg-group-search placeholder="搜索分组" value="' + escapeHtml(ui.groupQuery) + '"></div>' +
+      '<div class="group-tree" id="manage-tree">' + manageTreeHTML() + "</div>" +
       "</div>" +
-      '<div id="manage-list">' + manageListHTML() + "</div>";
+      '<div class="panel">' +
+      '<div class="table-head"><div class="table-title" id="manage-title">' + manageTitleHTML() + "</div></div>" +
+      '<div class="tools-row">' +
+      '<input class="input grow" data-mg-filter placeholder="筛选：名称、设备类型、使用人、IP、部门、分部" value="' + escapeHtml(ui.manageQuery) + '" style="max-width:360px">' +
+      '<select class="input" data-mg-sort style="width:140px">' +
+      '<option value="name"' + (sort === "name" ? " selected" : "") + ">按设备名称</option>" +
+      '<option value="updated"' + (sort === "updated" ? " selected" : "") + ">按最近更新</option>" +
+      "</select>" +
+      '<button class="btn btn-sm" data-act="manage-refresh">刷新</button>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn btn-primary btn-sm" data-act="manage-add">＋ 登记设备</button>' +
+      "</div>" +
+      '<div class="table-scroll" id="manage-table-area">' + manageTableHTML() + "</div>" +
+      "</div></div>";
   }
   function viewSettings() {
     ensureSettingsDraft();
@@ -1868,74 +1913,126 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var s = trimmed(v);
     return s ? escapeHtml(s) : '<span class="muted">—</span>';
   }
-  function deviceTableHTML(devices) {
+  function deviceDivKey(d) {
+    return fieldOn(state.fields, "division") ? (trimmed((d.values || {}).division) || NONE_KEY) : NONE_KEY;
+  }
+  function deviceDeptKey(d) {
+    return fieldOn(state.fields, "dept") ? (trimmed((d.values || {}).dept) || NONE_KEY) : NONE_KEY;
+  }
+  function nodeDevices() {
+    var node = ui.manageNode || "all";
+    if (node.indexOf("div:") === 0) {
+      var k = node.slice(4);
+      return state.devices.filter(function (d) { return deviceDivKey(d) === k; });
+    }
+    if (node.indexOf("dept:") === 0) {
+      var pair = decodeURIComponent(node.slice(5)).split("||");
+      return state.devices.filter(function (d) {
+        return deviceDivKey(d) === pair[0] && deviceDeptKey(d) === pair[1];
+      });
+    }
+    return state.devices;
+  }
+  function nodeLabel() {
+    var node = ui.manageNode || "all";
+    if (node.indexOf("div:") === 0) {
+      var k = node.slice(4);
+      return k === NONE_KEY ? "未分类分部" : k;
+    }
+    if (node.indexOf("dept:") === 0) {
+      var pair = decodeURIComponent(node.slice(5)).split("||");
+      return (pair[0] === NONE_KEY ? "未分类分部" : pair[0]) + " / " +
+        (pair[1] === NONE_KEY ? "未分类部门" : pair[1]);
+    }
+    return "全部设备";
+  }
+  function manageTitleHTML() {
+    var all = nodeDevices().length;
+    var shown = matchDevices(nodeDevices(), state.fields, ui.manageQuery).length;
+    return "<b>" + escapeHtml(nodeLabel()) + "</b> " +
+      '<span class="muted">共 ' + all + " 台" + (trimmed(ui.manageQuery) ? "，筛选出 " + shown + " 台" : "") + "</span>";
+  }
+  function manageTreeHTML() {
+    var groups = groupDevices(state.devices, state.fields, state.prefs.sort);
+    var c = state.prefs.collapsed || {};
+    var q = norm(ui.groupQuery);
+    var html = '<div class="gt-node' + ((ui.manageNode || "all") === "all" ? " selected" : "") +
+      '" data-act="pick-node" data-node="all">' +
+      '<span class="gt-label">全部设备</span><span class="gt-count">' + state.devices.length + "</span></div>";
+    groups.forEach(function (g) {
+      var divName = g.name || "未分类分部";
+      var divMatch = !q || norm(divName).indexOf(q) >= 0;
+      var depts = g.deptList.filter(function (sg) { return !q || norm(sg.name || "未分类部门").indexOf(q) >= 0; });
+      if (!divMatch && !depts.length) return;
+      var nodeKey = "div:" + g.key;
+      html += '<div class="gt-div' + (c[g.key] ? " collapsed" : "") + '">' +
+        '<div class="gt-row gt-div-row' + ((ui.manageNode || "") === nodeKey ? " selected" : "") +
+        '" data-act="pick-node" data-node="' + escapeHtml(nodeKey) + '">' +
+        '<button type="button" class="gt-toggle" data-act="toggle-div" data-key="' + escapeHtml(g.key) + '" aria-label="折叠">' + chevron() + "</button>" +
+        '<span class="gt-label">' + escapeHtml(divName) + "</span>" +
+        '<span class="gt-count">' + g.count + "</span></div>" +
+        '<div class="gt-children">' + depts.map(function (sg) {
+          var sk = "dept:" + encodeURIComponent(g.key + "||" + sg.key);
+          return '<div class="gt-row gt-dept-row' + ((ui.manageNode || "") === sk ? " selected" : "") +
+            '" data-act="pick-node" data-node="' + escapeHtml(sk) + '">' +
+            '<span class="gt-label">' + escapeHtml(sg.name || "未分类部门") + "</span>" +
+            '<span class="gt-count">' + sg.count + "</span></div>";
+        }).join("") + "</div></div>";
+    });
+    return html;
+  }
+  function manageTableHTML() {
+    var list = sortDevices(matchDevices(nodeDevices(), state.fields, ui.manageQuery), state.prefs.sort);
+    if (!state.devices.length) {
+      return emptyView("还没有设备", "登记第一台设备后，这里会按分组显示设备表格。",
+        '<button class="btn btn-primary" data-act="manage-add">登记第一台设备</button>');
+    }
+    if (!list.length) {
+      return emptyView("没有符合条件的设备", "换个关键词试试，或者切换到其他分组。",
+        '<button class="btn" data-act="manage-clear-filter">清除筛选</button>');
+    }
     var fields = enabledFields();
-    var head = "<tr>" + fields.map(function (f) { return "<th>" + escapeHtml(f.label) + "</th>"; }).join("") +
+    var head = '<tr><th class="idx">序号</th>' +
+      fields.map(function (f) { return "<th>" + escapeHtml(f.label) + "</th>"; }).join("") +
       '<th class="op-col">操作</th></tr>';
-    var rows = devices.map(function (d) {
+    var rows = list.map(function (d, i) {
       var v = d.values || {};
-      var cells = fields.map(function (f) {
+      var cells = '<td class="idx">' + (i + 1) + "</td>" + fields.map(function (f) {
         var val = trimmed(v[f.key]);
         var cls = f.key === "name" ? ' class="cell-name"' : "";
         return "<td" + cls + ">" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</td>";
       }).join("");
       var ops = '<td class="op-col">' +
         '<button class="btn btn-sm btn-ghost" data-act="device-edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
-        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button>' +
-        "</td>";
+        '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button></td>';
       return '<tr data-device-id="' + escapeHtml(d.id) + '" data-id="' + escapeHtml(d.id) + '" data-act="open-device">' + cells + ops + "</tr>";
     }).join("");
     return '<table class="device-table"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table>";
   }
-  function manageListHTML() {
-    if (!state.devices.length) {
-      return emptyView("还没有设备", "登记第一台设备后，这里会按分部和部门分组显示。",
-        '<button class="btn btn-primary" data-act="manage-add">登记第一台设备</button>');
-    }
-    var list = matchDevices(state.devices, state.fields, ui.manageQuery);
-    if (!list.length) {
-      return emptyView("没有符合条件的设备", "换个关键词试试，或者清除筛选。",
-        '<button class="btn" data-act="manage-clear-filter">清除筛选</button>');
-    }
-    var groups = groupDevices(list, state.fields, state.prefs.sort);
-    var collapsed = state.prefs.collapsed || {};
-    return '<div class="tree">' + groups.map(function (g) {
-      var subs = g.deptList.map(function (sg) {
-        var sk = g.key + "||" + sg.key;
-        return '<div class="tree-dept' + (collapsed[sk] ? " collapsed" : "") + '" data-sub="' + escapeHtml(sk) + '">' +
-          '<div class="tree-node tree-dept-node" data-act="toggle-subgroup" data-key="' + escapeHtml(sk) + '">' +
-          chevron() +
-          '<span class="tree-label">' + escapeHtml(sg.name || "未分类部门") + "</span>" +
-          '<span class="tree-count">' + sg.count + " 台</span></div>" +
-          '<div class="tree-table-wrap">' + deviceTableHTML(sg.devices) + "</div></div>";
-      }).join("");
-      return '<div class="tree-group' + (collapsed[g.key] ? " collapsed" : "") + '" data-group="' + escapeHtml(g.key) + '">' +
-        '<div class="tree-node tree-division" data-act="toggle-group" data-key="' + escapeHtml(g.key) + '">' +
-        chevron() +
-        '<span class="tree-label">' + escapeHtml(g.name || "未分类分部") + "</span>" +
-        '<span class="tree-count">' + g.count + " 台 · " + g.deptList.length + " 个部门</span></div>" +
-        '<div class="tree-children">' + subs + "</div></div>";
-    }).join("") + "</div>";
+  function renderManageTree() {
+    var box = document.getElementById("manage-tree");
+    if (box) box.innerHTML = manageTreeHTML();
+    var btn = document.querySelector('[data-act="manage-expand"]');
+    if (btn) btn.textContent = anyCollapsedNow() ? "全部展开" : "全部折叠";
+  }
+  function renderManageList() {
+    var area = document.getElementById("manage-table-area");
+    if (area) area.innerHTML = manageTableHTML();
+    var title = document.getElementById("manage-title");
+    if (title) title.innerHTML = manageTitleHTML();
+    var filter = document.querySelector("[data-mg-filter]");
+    if (filter && filter.value !== ui.manageQuery) filter.value = ui.manageQuery;
+    var btn = document.querySelector('[data-act="manage-expand"]');
+    if (btn) btn.textContent = anyCollapsedNow() ? "全部展开" : "全部折叠";
   }
   function allCollapseKeys() {
     var keys = [];
-    groupDevices(state.devices, state.fields, state.prefs.sort).forEach(function (g) {
-      keys.push(g.key);
-      g.deptList.forEach(function (sg) { keys.push(g.key + "||" + sg.key); });
-    });
+    groupDevices(state.devices, state.fields, state.prefs.sort).forEach(function (g) { keys.push(g.key); });
     return keys;
   }
   function anyCollapsedNow() {
     var c = state.prefs.collapsed || {};
     return allCollapseKeys().some(function (k) { return !!c[k]; });
-  }
-  function renderManageList() {
-    var el = document.getElementById("manage-list");
-    if (el) el.innerHTML = manageListHTML();
-    var btn = document.querySelector('[data-act="manage-expand"]');
-    if (btn) btn.textContent = anyCollapsedNow() ? "全部展开" : "全部折叠";
-    var filter = document.querySelector("[data-mg-filter]");
-    if (filter && filter.value !== ui.manageQuery) filter.value = ui.manageQuery;
   }
   function toggleCollapse(key) {
     var r = commit(function (s) {
@@ -1943,7 +2040,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       if (s.prefs.collapsed[key]) delete s.prefs.collapsed[key];
       else s.prefs.collapsed[key] = true;
     });
-    if (r.ok) renderManageList();
+    if (r.ok) renderManageTree();
   }
   function toggleAllCollapse() {
     var keys = allCollapseKeys();
@@ -1952,7 +2049,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       s.prefs.collapsed = {};
       if (!any) keys.forEach(function (k) { s.prefs.collapsed[k] = true; });
     });
-    if (r.ok) renderManageList();
+    if (r.ok) renderManageTree();
   }
   function setSort(sort) {
     var r = commit(function (s) { s.prefs.sort = sort === "updated" ? "updated" : "name"; });
@@ -2075,8 +2172,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   ACTION_HANDLERS["manage-add"] = function () { navigate("register"); };
   ACTION_HANDLERS["manage-expand"] = function () { toggleAllCollapse(); };
   ACTION_HANDLERS["manage-clear-filter"] = function () { ui.manageQuery = ""; renderManageList(); };
-  ACTION_HANDLERS["toggle-group"] = function (el) { toggleCollapse(el.getAttribute("data-key")); };
-  ACTION_HANDLERS["toggle-subgroup"] = function (el) { toggleCollapse(el.getAttribute("data-key")); };
+  ACTION_HANDLERS["pick-node"] = function (el) {
+    ui.manageNode = el.getAttribute("data-node") || "all";
+    render();
+  };
+  ACTION_HANDLERS["toggle-div"] = function (el) { toggleCollapse(el.getAttribute("data-key")); };
+  ACTION_HANDLERS["manage-refresh"] = function () { render(); toast("已刷新"); };
   ACTION_HANDLERS["open-device"] = function (el) { openDeviceDrawer(el.getAttribute("data-id")); };
   ACTION_HANDLERS["device-edit"] = function (el) { openDeviceEditModal(el.getAttribute("data-id")); };
   ACTION_HANDLERS["device-delete"] = function (el) { confirmDeleteDevice(el.getAttribute("data-id")); };
@@ -2152,28 +2253,17 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     ui.focusDivision = key;
     location.hash = "#/manage?focus=" + encodeURIComponent(key);
   }
-  function applyFocusDivision() {
-    if (!ui.focusDivision) return;
-    var key = ui.focusDivision;
-    ui.focusDivision = "";
-    var collapsed = state.prefs.collapsed || {};
-    if (collapsed[key]) {
-      commit(function (s) { delete s.prefs.collapsed[key]; });
-      renderManageList();
-    }
-    var safe = String(key).replace(/["\\]/g, "\\$&");
-    var el = document.querySelector('.tree-group[data-group="' + safe + '"]');
-    if (el) {
-      try { el.scrollIntoView({ block: "center" }); } catch (e) {}
-      el.style.outline = "2px solid var(--brand)";
-      el.style.outlineOffset = "3px";
-      setTimeout(function () { el.style.outline = ""; el.style.outlineOffset = ""; }, 1600);
-    }
-  }
 
   ACTION_HANDLERS["home-add"] = function () { navigate("register"); };
   ACTION_HANDLERS["home-clear"] = function () { clearHomeSearch(); };
   ACTION_HANDLERS["goto-division"] = function (el) { gotoDivision(el.getAttribute("data-key")); };
+
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute("data-mg-group-search") !== null) {
+      ui.groupQuery = e.target.value;
+      renderManageTree();
+    }
+  });
 
   document.addEventListener("input", function (e) {
     if (e.target && e.target.id === "home-search") {
@@ -2534,6 +2624,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ui.form = { values: {}, errors: {}, editingId: null };
       ui.dirty = false;
       ui.focusDivision = "";
+      ui.manageNode = "all";
+      ui.groupQuery = "";
       ui.draft = null;
       ui.draftDirty = false;
       seedDefaultsIfNeeded(store);
