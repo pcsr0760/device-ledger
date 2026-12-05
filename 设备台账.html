@@ -117,6 +117,12 @@ a{color:inherit;text-decoration:none}
 .stat-num{font-size:38px;font-weight:700;line-height:1.15;letter-spacing:-.5px}
 .stat-num small{font-size:14px;font-weight:500;color:var(--muted);margin-left:6px;letter-spacing:0}
 .stat.accent .stat-num{color:var(--brand)}
+.type-block{margin-bottom:18px}
+.type-title{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.5px;margin:0 0 8px 2px}
+.type-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.type-card{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px}
+.type-name{font-weight:600;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.type-count{color:var(--brand);font-weight:600;white-space:nowrap}
 
 /* ---------- 搜索 ---------- */
 .search-wrap{position:relative;margin-bottom:20px}
@@ -1239,7 +1245,24 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<input class="search-input" id="home-search" placeholder="搜设备类型、使用人、IP、部门、分部…" autocomplete="off" value="' + escapeHtml(ui.query) + '">' +
       '<button class="search-clear" data-act="home-clear"' + (ui.query ? "" : " hidden") + ' aria-label="清除搜索">✕</button>' +
       "</div>";
-    return stats + search + '<div id="home-results">' + homeResultsHTML() + "</div>";
+    return stats + typeStatsHTML() + search + '<div id="home-results">' + homeResultsHTML() + "</div>";
+  }
+
+  function typeStatsHTML() {
+    if (!state.devices.length) return "";
+    var counts = {};
+    state.devices.forEach(function (d) {
+      var t = trimmed((d.values || {}).name) || "未填写";
+      counts[t] = (counts[t] || 0) + 1;
+    });
+    var keys = Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b, "zh-Hans-CN");
+    });
+    return '<div class="type-block"><div class="type-title">设备类型</div><div class="type-cards">' +
+      keys.map(function (k) {
+        return '<div class="type-card"><span class="type-name">' + escapeHtml(k) + "</span>" +
+          '<span class="type-count">' + counts[k] + " 台</span></div>";
+      }).join("") + "</div></div>";
   }
   function viewRegister() {
     return '<div class="card reg-card"><div id="reg-form">' +
@@ -2993,10 +3016,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ["老旧打印机", "", "", "", "", "HP 1020", "打印机"]
     ];
     var now = nowISO();
+    var demoNames = ["打印机", "打印机", "笔记本", "笔记本", "服务器", "台式机", "台式机", "其他", "其他", "台式机", "其他", "网络设备", "笔记本", "打印机"];
     rows.forEach(function (r, i) {
       state.devices.push({
         id: "d_demo_" + i,
-        values: { name: r[0], user: r[1], ip: r[2], dept: r[3], division: r[4], f_demo_model: r[5], deviceType: r[6] },
+        values: { name: demoNames[i] || r[0], user: r[1], ip: r[2], dept: r[3], division: r[4], f_demo_model: r[5] },
         createdAt: now,
         updatedAt: now
       });

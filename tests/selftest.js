@@ -978,6 +978,18 @@
     eq(st.value, "10.1.2.3");
   });
 
+  T("P4-17", "首页展示设备类型与数量卡片", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    L.ops.addDevice({ name: "打印机" });
+    L.ops.addDevice({ name: "笔记本" });
+    go("home");
+    var cards = document.querySelectorAll(".type-card");
+    eq(cards.length, 2, "应有两种设备类型");
+    ok(cards[0].textContent.indexOf("打印机") >= 0 && cards[0].textContent.indexOf("2 台") >= 0, "数量多的应排前面");
+    ok(cards[1].textContent.indexOf("笔记本") >= 0 && cards[1].textContent.indexOf("1 台") >= 0);
+  });
+
   /* ---------------- P5 备份 / 恢复 / 清空 ---------------- */
   T("P5-01", "设置页显示数据概况与备份入口", function () {
     reset();
