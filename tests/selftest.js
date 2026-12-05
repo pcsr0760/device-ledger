@@ -710,7 +710,7 @@
     var row = tableRows()[0];
     var labels = Array.prototype.map.call(document.querySelectorAll(".device-table th"), function (e) { return e.textContent; });
     var cells = Array.prototype.map.call(row.querySelectorAll("td"), function (e) { return e.textContent.trim(); });
-    eq(labels[0], "序号");
+    eq(labels[1], "序号");
     eq(labels[labels.length - 1], "操作");
     eq(cells.length, labels.length, "单元格数应与表头列数一致");
     eq(cells[labels.indexOf("设备类型")], "主机");
@@ -718,7 +718,7 @@
     eq(cells[labels.indexOf("使用人")], "张三");
     eq(cells[labels.indexOf("IP地址")], "10.0.0.9");
     eq(cells[labels.indexOf("所属部门")], "行政部");
-    eq(cells[0], "1");
+    eq(cells[1], "1");
   });
 
   T("P3-15", "表格区域可横向滚动", function () {
@@ -1402,7 +1402,7 @@
     eq(document.querySelector('[data-field="name"]'), null, "登记表单不应再有设备名称");
     go("manage");
     ok(document.querySelector("tr[data-device-id]"), "表格仍应显示设备");
-    ok(document.querySelector(".device-table th").textContent.indexOf("序号") >= 0);
+    ok(document.querySelector(".device-table th:nth-child(2)").textContent.indexOf("序号") >= 0);
   });
 
   T("P1-23", "至少保留一个登记项", function () {
@@ -1430,6 +1430,25 @@
     var n = document.querySelector('[data-field="name"]');
     n.focus();
     ok(document.querySelector('[data-combo-list="name"]').textContent.indexOf("台式机") >= 0, "设备类型预设应出现在登记建议中");
+  });
+
+  T("P3-21", "批量移动设备到分部或部门", function () {
+    seedFour();
+    go("manage");
+    var boxes = document.querySelectorAll("[data-act='select-row']");
+    var ids = [boxes[0].getAttribute("data-id"), boxes[1].getAttribute("data-id")];
+    boxes[0].checked = true;
+    boxes[0].dispatchEvent(new Event("change", { bubbles: true }));
+    boxes = document.querySelectorAll("[data-act='select-row']");
+    boxes[1].checked = true;
+    boxes[1].dispatchEvent(new Event("change", { bubbles: true }));
+    ok(document.getElementById("sel-bar").textContent.indexOf("已选 2 台") >= 0);
+    document.querySelector('[data-act="batch-move"]').click();
+    document.querySelector(".modal [data-bm-division]").value = "总部";
+    document.querySelector('[data-modal-action="save"]').click();
+    eq(L.state.devices.filter(function (d) { return ids.indexOf(d.id) >= 0 && d.values.division === "总部"; }).length, 2);
+    eq(document.getElementById("sel-bar").textContent, "", "移动后应清空选择");
+    eq(L.core.readState(L.store).devices.filter(function (d) { return ids.indexOf(d.id) >= 0 && d.values.division === "总部"; }).length, 2);
   });
 
   /* ---------------- 输出 ---------------- */
