@@ -106,6 +106,15 @@ a{color:inherit;text-decoration:none}
   border:0;background:none;cursor:pointer;color:var(--muted);border-radius:7px;font-size:15px;
 }
 .search-clear:hover{background:#f1f3f7}
+/* 自定义下拉（部门/分部） */
+.combo{position:relative}
+.combo .input{padding-right:34px}
+.combo-btn{position:absolute;right:4px;top:4px;width:30px;height:30px;border:0;background:transparent;cursor:pointer;color:var(--muted);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px}
+.combo-btn:hover{background:#f1f3f7;color:#374151}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 10px 24px rgba(16,24,40,.14);max-height:220px;overflow:auto;padding:4px}
+.combo-item{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#374151}
+.combo-item:hover,.combo-item.active{background:var(--brand-weak);color:var(--brand)}
+.combo-empty{padding:10px;color:var(--muted);font-size:13px}
 
 /* ---------- 设备结果行 ---------- */
 .device-row{
@@ -334,10 +343,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function defaultFields() {
     return [
       { id: "fd_name", key: "name", label: "设备名称", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] },
-      { id: "fd_user", key: "user", label: "使用人", type: "text", required: false, order: 1, enabled: true, builtin: true, options: [] },
-      { id: "fd_ip", key: "ip", label: "IP地址", type: "text", required: false, order: 2, enabled: true, builtin: true, options: [] },
-      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 3, enabled: true, builtin: true, options: [] },
-      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 4, enabled: true, builtin: true, options: [] }
+      { id: "fd_type", key: "deviceType", label: "设备类型", type: "select", required: false, order: 1, enabled: true, builtin: true, options: ["台式机", "笔记本", "打印机", "服务器", "网络设备", "其他"] },
+      { id: "fd_user", key: "user", label: "使用人", type: "text", required: false, order: 2, enabled: true, builtin: true, options: [] },
+      { id: "fd_ip", key: "ip", label: "IP地址", type: "text", required: false, order: 3, enabled: true, builtin: true, options: [] },
+      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 4, enabled: true, builtin: true, options: [] },
+      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 5, enabled: true, builtin: true, options: [] }
     ];
   }
   function createState() {
@@ -969,9 +979,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return stats + search + '<div id="home-results">' + homeResultsHTML() + "</div>";
   }
   function viewRegister() {
-    return '<div class="card card-pad form-card"><div id="reg-form">' + renderRegisterFormInner(ui.form.values, ui.form.errors) + "</div></div>" +
-      '<datalist id="dl-dept">' + datalistOptions("dept") + "</datalist>" +
-      '<datalist id="dl-division">' + datalistOptions("division") + "</datalist>";
+    return '<div class="card card-pad form-card"><div id="reg-form">' +
+      renderRegisterFormInner(ui.form.values, ui.form.errors) + "</div></div>";
   }
   function viewManage() {
     var sort = state.prefs.sort === "updated" ? "updated" : "name";
@@ -994,6 +1003,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       if (canMove(fields, i, -1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-up" data-id="' + escapeHtml(f.id) + '">上移</button>');
       if (canMove(fields, i, 1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-down" data-id="' + escapeHtml(f.id) + '">下移</button>');
       if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-toggle" data-id="' + escapeHtml(f.id) + '">' + (f.enabled ? "停用" : "启用") + "</button>");
+      if (f.type === "select") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-options" data-id="' + escapeHtml(f.id) + '">选项</button>');
       if (!f.builtin) {
         acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
         acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
@@ -1127,16 +1137,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (labelInput) labelInput.classList.toggle("invalid", !!errors.label);
   }
 
+  function optionRowHTML(v) {
+    return '<div class="opt-row"><input class="input" data-opt value="' + escapeHtml(v) + '" placeholder="选项文字">' +
+      '<button class="icon-btn" data-act="opt-del" title="删除选项">✕</button></div>';
+  }
+
   function openFieldModal(field) {
     var editing = !!field;
     var def = editing
       ? { label: field.label, type: field.type, required: field.required, options: (field.options || []).slice() }
       : { label: "", type: "text", required: false, options: [] };
     if (def.type === "select" && !def.options.length) def.options = [""];
-    var optRows = def.options.map(function (v) {
-      return '<div class="opt-row"><input class="input" data-opt value="' + escapeHtml(v) + '" placeholder="选项文字">' +
-        '<button class="icon-btn" data-act="opt-del" title="删除选项">✕</button></div>';
-    }).join("");
+    var optRows = def.options.map(optionRowHTML).join("");
     var typeOpts = TYPES.map(function (t) {
       return '<option value="' + t + '"' + (def.type === t ? " selected" : "") + ">" + TYPE_NAME[t] + "</option>";
     }).join("");
@@ -1202,12 +1214,64 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
   }
 
+  function opUpdateFieldOptions(id, list) {
+    var f = fieldById(id);
+    if (!f) return { ok: false, error: "登记项不存在" };
+    if (f.type !== "select") return { ok: false, error: "只有下拉类型才有选项" };
+    var opts = [];
+    (list || []).forEach(function (o) {
+      var v = trimmed(o);
+      if (v && opts.indexOf(v) < 0) opts.push(v);
+    });
+    if (!opts.length) return { ok: false, errors: { options: "至少需要 1 个选项" } };
+    var r = commit(function (s) {
+      var t = null;
+      for (var i = 0; i < s.fields.length; i++) if (s.fields[i].id === id) t = s.fields[i];
+      if (!t) return false;
+      t.options = opts;
+    });
+    return r.ok ? { ok: true, options: opts } : { ok: false, error: r.error };
+  }
+  function openOptionsModal(field) {
+    var options = (field.options || []).slice();
+    var rows = options.length ? options.map(optionRowHTML).join("") : optionRowHTML("");
+    var inst = openModal({
+      title: "管理「" + field.label + "」的选项",
+      body: '<div class="field"><label>下拉选项</label>' +
+        '<div data-options-list>' + rows + "</div>" +
+        '<button class="btn btn-sm" data-act="opt-add">＋ 添加选项</button>' +
+        '<div class="err" data-err="options" hidden></div>' +
+        '<div class="hint">选项会出现在登记表单的下拉框里；已有设备上保存的旧值不会被自动修改。</div></div>',
+      actions: [
+        { key: "cancel", label: "取消" },
+        {
+          key: "save", label: "保存", kind: "primary",
+          onClick: function (close) {
+            var mask = inst.el;
+            var list = Array.prototype.map.call(mask.querySelectorAll("[data-opt]"), function (i) { return i.value; });
+            var r = opUpdateFieldOptions(field.id, list);
+            if (!r.ok) {
+              var err = mask.querySelector('[data-err="options"]');
+              if (err) { err.textContent = (r.errors && r.errors.options) || r.error || "保存失败"; err.hidden = false; }
+              return false;
+            }
+            close();
+            refresh();
+            toast("选项已更新");
+          }
+        }
+      ]
+    });
+    return inst;
+  }
+
   var OPS = {
     addField: opAddField,
     updateField: opUpdateField,
     toggleField: opToggleField,
     deleteField: opDeleteField,
     moveField: opMoveField,
+    updateFieldOptions: opUpdateFieldOptions,
     fieldById: fieldById
   };
 
@@ -1242,6 +1306,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       toast(r0.enabled ? "已启用该登记项" : "已停用该登记项");
     },
     "field-delete": function (el) { confirmDeleteField(el.getAttribute("data-id")); },
+    "field-options": function (el) {
+      var f = fieldById(el.getAttribute("data-id"));
+      if (f) openOptionsModal(f);
+    },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -1286,7 +1354,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var vals = ui.form.values || {};
     return Object.keys(vals).some(function (k) { return trimmed(vals[k]); });
   }
-  function datalistOptions(key) {
+  function comboOptions(key) {
     var counts = {};
     state.devices.forEach(function (d) {
       var v = trimmed((d.values || {})[key]);
@@ -1294,10 +1362,113 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
     return Object.keys(counts)
       .sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b, "zh-Hans-CN"); })
-      .slice(0, 50)
-      .map(function (v) { return '<option value="' + escapeHtml(v) + '">'; })
-      .join("");
+      .slice(0, 50);
   }
+
+  var comboKey = null, comboActive = -1;
+  function comboInput(key) { return document.querySelector('[data-field="' + key + '"]'); }
+  function comboListEl(key) { return document.querySelector('[data-combo-list="' + key + '"]'); }
+  function renderComboList(key) {
+    var box = comboListEl(key), input = comboInput(key);
+    if (!box || !input) return;
+    var q = trimmed(input.value).toLowerCase();
+    var items = comboOptions(key).filter(function (v) { return v.toLowerCase().indexOf(q) >= 0; });
+    if (comboActive >= items.length) comboActive = items.length - 1;
+    box.innerHTML = items.length
+      ? items.map(function (v, i) {
+          return '<div class="combo-item' + (i === comboActive ? " active" : "") + '" data-act="combo-pick" data-key="' +
+            escapeHtml(key) + '" data-value="' + escapeHtml(v) + '">' + escapeHtml(v) + "</div>";
+        }).join("")
+      : '<div class="combo-empty">没有历史值，直接输入新值即可</div>';
+    box.hidden = false;
+    comboKey = key;
+  }
+  function openCombo(key) {
+    if (!comboListEl(key)) return;
+    comboActive = -1;
+    renderComboList(key);
+  }
+  function closeCombo() {
+    document.querySelectorAll("[data-combo-list]").forEach(function (b) { b.hidden = true; });
+    comboKey = null;
+    comboActive = -1;
+  }
+  function pickCombo(key, value) {
+    var input = comboInput(key);
+    if (!input) return;
+    input.value = value;
+    syncFieldValue(input);
+    closeCombo();
+    input.focus();
+  }
+
+  ACTION_HANDLERS["combo-toggle"] = function (el) {
+    var key = el.getAttribute("data-key");
+    if (comboKey === key) { closeCombo(); return; }
+    var input = comboInput(key);
+    if (input) input.focus();
+    openCombo(key);
+  };
+  ACTION_HANDLERS["combo-pick"] = function (el) {
+    pickCombo(el.getAttribute("data-key"), el.getAttribute("data-value"));
+  };
+
+  document.addEventListener("focusin", function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest(".combo") && t.getAttribute("data-field")) {
+      openCombo(t.getAttribute("data-field"));
+    }
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".combo-list")) e.preventDefault();
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(".combo-item") || t.closest(".combo-btn")) return;
+    if (t.closest(".combo") && t.getAttribute("data-field")) {
+      openCombo(t.getAttribute("data-field"));
+      return;
+    }
+    if (comboKey) closeCombo();
+  });
+  document.addEventListener("focusout", function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest(".combo")) return;
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || !a.closest || !a.closest(".combo")) closeCombo();
+    }, 120);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!comboKey) return;
+    var input = comboInput(comboKey);
+    if (!input || document.activeElement !== input) return;
+    var box = comboListEl(comboKey);
+    var items = box ? box.querySelectorAll(".combo-item") : [];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!items.length) return;
+      e.preventDefault();
+      comboActive = e.key === "ArrowDown" ? Math.min(comboActive + 1, items.length - 1) : Math.max(comboActive - 1, 0);
+      renderComboList(comboKey);
+      return;
+    }
+    if (e.key === "Enter") {
+      if (comboActive >= 0 && items[comboActive]) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        items[comboActive].click();
+      } else {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeCombo();
+      }
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeCombo();
+    }
+  });
   function buildRows(fields) {
     var rows = [], used = {};
     for (var i = 0; i < fields.length; i++) {
@@ -1329,10 +1500,16 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       });
       return '<select class="' + cls + '" ' + common + ">" + opts.join("") + "</select>";
     }
-    var typeAttr = f.type === "date" ? 'type="date"' : (f.type === "number" ? 'type="text" inputmode="decimal"' : 'type="text"');
-    var listAttr = f.key === "dept" ? ' list="dl-dept"' : (f.key === "division" ? ' list="dl-division"' : "");
     var maxAttr = ' maxlength="' + maxLenOf(f) + '"';
-    return '<input class="' + cls + '" ' + typeAttr + " " + common + listAttr + maxAttr + ' value="' + escapeHtml(v) + '">';
+    if (f.key === "dept" || f.key === "division") {
+      return '<div class="combo" data-combo="' + escapeHtml(f.key) + '">' +
+        '<input class="' + cls + '" type="text" autocomplete="off" ' + common + maxAttr +
+        ' value="' + escapeHtml(v) + '" placeholder="可选择已有值，也可直接输入">' +
+        '<button type="button" class="combo-btn" data-act="combo-toggle" data-key="' + escapeHtml(f.key) + '" tabindex="-1" aria-label="展开选项">▾</button>' +
+        '<div class="combo-list" data-combo-list="' + escapeHtml(f.key) + '" hidden></div></div>';
+    }
+    var typeAttr = f.type === "date" ? 'type="date"' : (f.type === "number" ? 'type="text" inputmode="decimal"' : 'type="text"');
+    return '<input class="' + cls + '" ' + typeAttr + " " + common + maxAttr + ' value="' + escapeHtml(v) + '">';
   }
   function fieldBlock(f, values, errors) {
     var err = errors[f.key];
@@ -1434,6 +1611,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function syncFieldValue(el) {
     var key = el.getAttribute("data-field");
     if (!key) return;
+    if (!el.closest || !el.closest("#reg-form")) return;
     var v = el.value;
     if (el.getAttribute("data-type") === "number") {
       var cleaned = v.replace(/[^0-9.\-]/g, "");
@@ -1455,7 +1633,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   document.addEventListener("input", function (e) {
     var t = e.target;
-    if (t && t.getAttribute && t.getAttribute("data-field") && t.closest("#reg-form")) syncFieldValue(t);
+    if (!t || !t.getAttribute || !t.getAttribute("data-field")) return;
+    if (t.closest("#reg-form")) syncFieldValue(t);
+    if (comboKey && comboKey === t.getAttribute("data-field")) renderComboList(comboKey);
   });
   document.addEventListener("change", function (e) {
     var t = e.target;

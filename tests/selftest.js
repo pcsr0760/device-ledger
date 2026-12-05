@@ -42,7 +42,7 @@
   T("P0-01", "首次启动生成 5 个默认登记项", function () {
     reset();
     var labels = L.state.fields.map(function (f) { return f.label; });
-    eq(labels, ["设备名称", "使用人", "IP地址", "所属部门", "所属分部"]);
+    eq(labels, ["设备名称", "设备类型", "使用人", "IP地址", "所属部门", "所属分部"]);
     ok(L.state.fields.every(function (f) { return f.enabled && f.builtin; }), "默认项应全部启用且为内置");
     ok(L.state.fields[0].required, "设备名称必须必填");
     eq(L.state.devices.length, 0);
@@ -51,7 +51,7 @@
   T("P0-02", "默认登记项写入本地存储", function () {
     var raw = localStorage.getItem("deviceLedger.fields");
     ok(!!raw, "fields 应已写入");
-    eq(JSON.parse(raw).length, 5);
+    eq(JSON.parse(raw).length, 6);
   });
 
   T("P0-03", "提交后重新读取数据仍在", function () {
@@ -137,16 +137,18 @@
   });
 
   /* ---------------- P1 登记项设置 ---------------- */
-  T("P1-01", "设置页显示 5 个默认项且设备名称锁定", function () {
+  T("P1-01", "设置页显示默认项且设备名称锁定", function () {
     reset();
     go("settings");
     var rows = document.querySelectorAll("[data-row-field]");
-    eq(rows.length, 5);
-    ok(rows[0].textContent.indexOf("设备名称") >= 0, "第一行应为设备名称");
-    eq(rows[0].querySelectorAll("[data-act='field-toggle']").length, 0, "设备名称不应有停用按钮");
-    eq(rows[0].querySelectorAll("[data-act='field-delete']").length, 0, "设备名称不应有删除按钮");
-    ok(rows[1].querySelector("[data-act='field-toggle']"), "使用人应有停用按钮");
-    eq(rows[1].querySelectorAll("[data-act='field-delete']").length, 0, "默认项不应有删除按钮");
+    eq(rows.length, 6);
+    var nameRow = document.querySelector('[data-row-field="fd_name"]');
+    ok(nameRow.textContent.indexOf("设备名称") >= 0, "应包含设备名称");
+    eq(nameRow.querySelectorAll("[data-act='field-toggle']").length, 0, "设备名称不应有停用按钮");
+    eq(nameRow.querySelectorAll("[data-act='field-delete']").length, 0, "设备名称不应有删除按钮");
+    var userRow = document.querySelector('[data-row-field="fd_user"]');
+    ok(userRow.querySelector("[data-act='field-toggle']"), "使用人应有停用按钮");
+    eq(userRow.querySelectorAll("[data-act='field-delete']").length, 0, "默认项不应有删除按钮");
   });
 
   T("P1-02", "新增自定义登记项并持久化", function () {
@@ -155,13 +157,14 @@
     ok(r.ok, r.errors ? JSON.stringify(r.errors) : "新增应成功");
     L.refresh();
     go("settings");
-    eq(document.querySelectorAll("[data-row-field]").length, 6);
-    var last = document.querySelectorAll("[data-row-field]")[5];
+    eq(document.querySelectorAll("[data-row-field]").length, 7);
+    var last = document.querySelectorAll("[data-row-field]")[6];
     ok(last.textContent.indexOf("设备型号") >= 0);
     var reloaded = L.core.readState(L.store);
-    eq(reloaded.fields.length, 6);
-    eq(reloaded.fields[5].label, "设备型号");
-    ok(reloaded.fields[5].key.indexOf("f_") === 0, "自定义项 key 应以 f_ 开头");
+    eq(reloaded.fields.length, 7);
+    var added = reloaded.fields.filter(function (f) { return f.label === "设备型号"; })[0];
+    ok(!!added, "应能读回新增的登记项");
+    ok(added.key.indexOf("f_") === 0, "自定义项 key 应以 f_ 开头");
   });
 
   T("P1-03", "重名登记项被拦截", function () {
@@ -251,7 +254,7 @@
     ok(document.querySelector("[data-act='field-up']"), "应有上移按钮");
     ok(document.querySelector("[data-act='field-down']"), "应有下移按钮");
     ok(document.querySelector("[data-act='field-toggle']"), "应有停用按钮");
-    eq(document.querySelectorAll(".badge-builtin").length, 5, "默认项应有 5 个默认标记");
+    eq(document.querySelectorAll(".badge-builtin").length, 6, "默认项应有 6 个默认标记");
   });
 
   /* ---------------- P2 设备登记 ---------------- */
@@ -271,7 +274,7 @@
   T("P2-01", "登记表单显示默认五项且部门分部同一行", function () {
     reset();
     go("register");
-    ["name", "user", "ip", "dept", "division"].forEach(function (k) {
+    ["name", "deviceType", "user", "ip", "dept", "division"].forEach(function (k) {
       ok(document.querySelector('[data-field="' + k + '"]'), "缺少字段 " + k);
     });
     var dept = document.querySelector('[data-field="dept"]');
@@ -332,13 +335,47 @@
     eq(document.activeElement, document.querySelector('[data-field="name"]'), "光标应回到设备名称");
   });
 
-  T("P2-06", "部门历史值出现在输入建议里", function () {
+  T("P2-06", "部门输入时出现自定义下拉建议并可选择", function () {
     reset();
     L.ops.addDevice({ name: "A", dept: "行政部", division: "总部" });
     go("register");
-    var opt = document.querySelector('#dl-dept option[value="行政部"]');
-    ok(!!opt, "部门历史值应出现在建议中");
-    ok(document.querySelector('#dl-division option[value="总部"]'), "分部历史值应出现在建议中");
+    var input = document.querySelector('[data-field="dept"]');
+    input.focus();
+    var list = document.querySelector('[data-combo-list="dept"]');
+    ok(list && !list.hidden, "聚焦后应展开建议列表");
+    ok(list.textContent.indexOf("行政部") >= 0, "列表应包含历史值");
+    var item = list.querySelector('.combo-item[data-value="行政部"]');
+    ok(!!item, "应有可点击的建议项");
+    item.click();
+    eq(input.value, "行政部");
+    ok(list.hidden, "选择后应收起");
+    eq(L.ui.form.values.dept, "行政部", "选中值应写入表单");
+  });
+
+  T("P2-17", "部门下拉支持过滤、键盘与点击外部关闭", function () {
+    reset();
+    L.ops.addDevice({ name: "A", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "B", dept: "技术部", division: "总部" });
+    go("register");
+    var input = document.querySelector('[data-field="dept"]');
+    input.focus();
+    input.value = "技";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    var list = document.querySelector('[data-combo-list="dept"]');
+    ok(list.textContent.indexOf("技术部") >= 0);
+    ok(list.textContent.indexOf("行政部") < 0, "不匹配的项应被过滤");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    eq(input.value, "技术部", "回车应选中高亮项");
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    eq(list.hidden, true, "Esc 应收起列表");
+    input.focus();
+    input.blur();
+    input.focus();
+    ok(!list.hidden, "重新聚焦应再次展开");
+    document.body.click();
+    ok(list.hidden, "点击外部应收起");
   });
 
   T("P2-07", "IP 重复显示提示但不阻止保存", function () {
@@ -804,7 +841,7 @@
     eq(b.app, "设备台账");
     eq(b.version, 1);
     ok(typeof b.exportedAt === "string" && b.exportedAt.length > 10);
-    eq(b.fields.length, 6);
+    eq(b.fields.length, 7);
     eq(b.devices.length, 1);
     eq(b.devices[0].values.name, "A");
   });
@@ -881,7 +918,7 @@
     document.querySelector('[data-modal-action="ok"]').click();
     fireHash();
     eq(L.state.devices.length, 0, "应已清空");
-    eq(L.state.fields.length, 5, "应恢复默认五项");
+    eq(L.state.fields.length, 6, "应恢复默认六项");
     eq(L.ui.route, "home");
     ok(document.querySelector(".empty-title").textContent.indexOf("还没有设备") >= 0);
     eq(L.core.readState(L.store).devices.length, 0, "存储中也应清空");
@@ -892,8 +929,8 @@
     L.ops.addField({ label: "设备型号", type: "text" });
     L.ops.clearAll();
     fireHash();
-    eq(L.state.fields.length, 5);
-    eq(L.state.fields.filter(function (f) { return f.builtin; }).length, 5);
+    eq(L.state.fields.length, 6);
+    eq(L.state.fields.filter(function (f) { return f.builtin; }).length, 6);
   });
 
   T("P5-09", "恢复后首页与管理页同步更新", function () {
@@ -918,7 +955,7 @@
     reset();
     var r = L.ops.importData(obj);
     ok(r.ok);
-    eq(L.state.fields.length, 5, "缺失的默认项应补齐");
+    eq(L.state.fields.length, 6, "缺失的默认项应补齐");
     eq(L.state.devices[0].values.ghost, undefined, "未知字段应被丢弃");
     eq(L.state.devices[0].values.name, "设备");
   });
@@ -1085,6 +1122,35 @@
     eq(L.state.devices.length, 2, "取消后数据不应变化");
     eq(L.state.devices[1].values.name, "新数据");
     eq(L.core.readState(L.store).devices.length, 2);
+  });
+
+  T("P1-14", "设备类型默认存在且选项可维护", function () {
+    reset();
+    var typeField = L.state.fields.filter(function (f) { return f.key === "deviceType"; })[0];
+    ok(!!typeField, "应有设备类型字段");
+    eq(typeField.type, "select");
+    ok(typeField.options.length >= 3, "应有默认选项");
+    L.ops.addDevice({ name: "旧设备", deviceType: "服务器" });
+    var r = L.ops.updateFieldOptions(typeField.id, ["台式机", "笔记本", "打印机", "平板"]);
+    ok(r.ok, "修改选项应成功");
+    eq(L.state.devices[0].values.deviceType, "服务器", "已有设备的旧值不应被改动");
+    go("register");
+    var sel = document.querySelector('[data-field="deviceType"]');
+    var opts = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+    ok(opts.indexOf("平板") >= 0, "新选项应出现在登记表单");
+    ok(opts.indexOf("服务器") < 0, "被移除的选项不应再出现");
+    var bad = L.ops.updateFieldOptions(typeField.id, ["  "]);
+    ok(!bad.ok, "空选项应被拒绝");
+  });
+
+  T("P4-15", "按设备类型搜索", function () {
+    reset();
+    L.ops.addDevice({ name: "甲设备", deviceType: "打印机" });
+    L.ops.addDevice({ name: "乙设备", deviceType: "笔记本" });
+    go("home");
+    search("打印机");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    ok(document.querySelector("#home-results .device-name").textContent.indexOf("甲设备") >= 0);
   });
 
   /* ---------------- 输出 ---------------- */
