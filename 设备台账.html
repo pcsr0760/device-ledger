@@ -438,8 +438,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     fields: PREFIX + "fields",
     devices: PREFIX + "devices",
     prefs: PREFIX + "prefs",
+    presets: PREFIX + "presets",
     meta: PREFIX + "meta"
   };
+  var DEFAULT_TYPE_OPTIONS = ["台式机", "笔记本", "打印机", "服务器", "网络设备", "其他"];
   var NONE_KEY = "__none__";
   var TYPES = ["text", "textarea", "number", "date", "select"];
   var TYPE_NAME = { text: "文本", textarea: "多行文本", number: "数字", date: "日期", select: "下拉单选" };
@@ -447,19 +449,58 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   function defaultFields() {
     return [
-      { id: "fd_name", key: "name", label: "设备名称", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] },
-      { id: "fd_type", key: "deviceType", label: "设备类型", type: "select", required: false, order: 1, enabled: true, builtin: true, options: ["台式机", "笔记本", "打印机", "服务器", "网络设备", "其他"] },
-      { id: "fd_user", key: "user", label: "使用人", type: "text", required: false, order: 2, enabled: true, builtin: true, options: [] },
-      { id: "fd_ip", key: "ip", label: "IP地址", type: "text", required: false, order: 3, enabled: true, builtin: true, options: [] },
-      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 4, enabled: true, builtin: true, options: [] },
-      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 5, enabled: true, builtin: true, options: [] }
+      { id: "fd_type", key: "name", label: "设备类型", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] },
+      { id: "fd_user", key: "user", label: "使用人", type: "text", required: false, order: 1, enabled: true, builtin: true, options: [] },
+      { id: "fd_ip", key: "ip", label: "IP地址", type: "text", required: false, order: 2, enabled: true, builtin: true, options: [] },
+      { id: "fd_dept", key: "dept", label: "所属部门", type: "text", required: false, order: 3, enabled: true, builtin: true, options: [] },
+      { id: "fd_division", key: "division", label: "所属分部", type: "text", required: false, order: 4, enabled: true, builtin: true, options: [] }
     ];
+  }
+  function uniq(list) {
+    var seen = {}, out = [];
+    list.forEach(function (v) {
+      var s = trimmed(v);
+      if (!s || seen[s]) return;
+      seen[s] = true;
+      out.push(s);
+    });
+    return out;
+  }
+  function migrateToTypePresets(s) {
+    var nameF = null, typeF = null;
+    s.fields.forEach(function (f) { if (f.key === "name") nameF = f; if (f.key === "deviceType") typeF = f; });
+    var changed = false;
+    var typeOpts = [];
+    if (typeF) {
+      typeOpts = (typeF.options || []).slice();
+      s.devices.forEach(function (d) {
+        var t = trimmed((d.values || {}).deviceType);
+        if (!trimmed(d.values.name) && t) d.values.name = t;
+        delete d.values.deviceType;
+      });
+      s.fields = s.fields.filter(function (f) { return f.id !== typeF.id; });
+      changed = true;
+    }
+    if (nameF) {
+      if (nameF.label !== "设备类型") { nameF.label = "设备类型"; changed = true; }
+      if (!nameF.required) { nameF.required = true; changed = true; }
+      nameF.order = 0;
+      s.fields.filter(function (f) { return f !== nameF; })
+        .sort(function (a, b) { return a.order - b.order; })
+        .forEach(function (f, i) { f.order = i + 1; });
+    }
+    s.presets = s.presets || {};
+    s.presets.type = uniq(DEFAULT_TYPE_OPTIONS.concat(typeOpts).concat(s.presets.type || []));
+    s.presets.dept = uniq(s.presets.dept || []);
+    s.presets.division = uniq(s.presets.division || []);
+    return changed;
   }
   function createState() {
     return {
       fields: defaultFields(),
       devices: [],
       prefs: { collapsed: {}, sort: "name", navOpen: true },
+      presets: { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
     };
   }
@@ -711,12 +752,15 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         updatedAt: d.updatedAt || d.createdAt || nowISO()
       };
     });
-    return {
+    var st = {
       fields: fields,
       devices: devices,
       prefs: { collapsed: {}, sort: "name", navOpen: true },
+      presets: { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
     };
+    migrateToTypePresets(st);
+    return st;
   }
 
   /* =====================================================================
@@ -765,6 +809,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!prefs || typeof prefs !== "object" || !prefs.collapsed) store.write(KEYS.prefs, { collapsed: {}, sort: "name", navOpen: true });
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
+    var presets = store.read(KEYS.presets, null);
+    if (!presets || typeof presets !== "object" || !presets.type) {
+      store.write(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
+    }
   }
   function readState(store) {
     seedDefaultsIfNeeded(store);
@@ -777,7 +825,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       sort: prefs.sort === "updated" ? "updated" : "name",
       navOpen: prefs.navOpen !== false
     };
+    var presets = store.read(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
+    s.presets = {
+      type: (presets && presets.type) || DEFAULT_TYPE_OPTIONS.slice(),
+      dept: (presets && presets.dept) || [],
+      division: (presets && presets.division) || []
+    };
     s.meta = store.read(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
+    if (migrateToTypePresets(s)) {
+      store.write(KEYS.fields, s.fields);
+      store.write(KEYS.devices, s.devices);
+      store.write(KEYS.presets, s.presets);
+    }
     return s;
   }
 
@@ -869,7 +928,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     draft.meta = draft.meta || { version: SCHEMA_VERSION };
     draft.meta.version = SCHEMA_VERSION;
     draft.meta.lastSavedAt = nowISO();
-    var order = ["fields", "prefs", "devices", "meta"];
+    var order = ["fields", "presets", "prefs", "devices", "meta"];
     var snapshot = {};
     try {
       for (var i = 0; i < order.length; i++) {
@@ -1129,7 +1188,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     }
     var search = '<div class="search-wrap">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>' +
-      '<input class="search-input" id="home-search" placeholder="搜设备名称、使用人、IP、部门、分部…" autocomplete="off" value="' + escapeHtml(ui.query) + '">' +
+      '<input class="search-input" id="home-search" placeholder="搜设备类型、使用人、IP、部门、分部…" autocomplete="off" value="' + escapeHtml(ui.query) + '">' +
       '<button class="search-clear" data-act="home-clear"' + (ui.query ? "" : " hidden") + ' aria-label="清除搜索">✕</button>' +
       "</div>";
     return stats + search + '<div id="home-results">' + homeResultsHTML() + "</div>";
@@ -1145,7 +1204,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="tools-row">' +
       '<input class="input grow" data-mg-filter placeholder="筛选：名称、设备类型、使用人、IP、部门、分部" value="' + escapeHtml(ui.manageQuery) + '" style="max-width:360px">' +
       '<select class="input" data-mg-sort style="width:140px">' +
-      '<option value="name"' + (sort === "name" ? " selected" : "") + ">按设备名称</option>" +
+      '<option value="name"' + (sort === "name" ? " selected" : "") + ">按设备类型</option>" +
       '<option value="updated"' + (sort === "updated" ? " selected" : "") + ">按最近更新</option>" +
       "</select>" +
       '<button class="btn btn-sm" data-act="manage-refresh">刷新</button>' +
