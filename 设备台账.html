@@ -294,6 +294,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 .div-meta{font-size:13px;color:var(--muted)}
 .opt-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
 .opt-row .input{flex:1}
+.settings-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow)}
+.dirty{color:#b45309;font-weight:600}
 .checkline{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
 .checkline input{width:16px;height:16px;accent-color:var(--brand)}
 </style>
@@ -720,7 +722,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     form: { values: {}, errors: {}, editingId: null },
     dirty: false,
     pendingFocus: null,
-    focusDivision: ""
+    focusDivision: "",
+    draft: null,
+    draftDirty: false
   };
   var VIEWS = {};
   var modalStack = [];
@@ -939,6 +943,25 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     closeDrawer();
     var p = parseHash();
     var leavingDirty = ui.route === "register" && ui.dirty && p.route !== "register";
+    var leavingSettings = ui.route === "settings" && ui.draftDirty && p.route !== "settings";
+    if (leavingSettings) {
+      var targetHash = location.hash;
+      location.replace("#/settings");
+      ui.route = "settings";
+      render();
+      confirmDialog({
+        title: "放弃未保存的修改？",
+        message: "登记项的修改还没有保存，离开后会丢失。",
+        okText: "离开",
+        danger: true,
+        onOk: function () {
+          ui.draft = null;
+          ui.draftDirty = false;
+          location.hash = targetHash;
+        }
+      });
+      return;
+    }
     ui.route = p.route;
     if (p.route === "manage") ui.focusDivision = p.params.get("focus") || "";
     if (leavingDirty) {
@@ -960,6 +983,20 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       confirmLeave(function () {
         resetRegisterForm();
         location.hash = "#/" + route;
+      });
+      return;
+    }
+    if (ui.route === "settings" && ui.draftDirty && route !== "settings") {
+      confirmDialog({
+        title: "放弃未保存的修改？",
+        message: "登记项的修改还没有保存，离开后会丢失。",
+        okText: "离开",
+        danger: true,
+        onOk: function () {
+          ui.draft = null;
+          ui.draftDirty = false;
+          location.hash = "#/" + route;
+        }
       });
       return;
     }
@@ -1025,7 +1062,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div id="manage-list">' + manageListHTML() + "</div>";
   }
   function viewSettings() {
-    var fields = sortedFields(state.fields);
+    ensureSettingsDraft();
+    var fields = sortedFields(ui.draft.fields);
     var rows = fields.map(function (f, i) {
       var acts = [];
       if (canMove(fields, i, -1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-up" data-id="' + escapeHtml(f.id) + '">上移</button>');
@@ -1045,7 +1083,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<td><span class="badge ' + (f.enabled ? "badge-ok" : "badge-off") + '">' + (f.enabled ? "启用" : "停用") + "</span></td>" +
         '<td>' + acts.join(" ") + "</td></tr>";
     }).join("");
-    return '<div class="card">' +
+    return '<div class="settings-bar">' +
+      '<div class="small"><b>登记项</b> <span class="' + (ui.draftDirty ? "dirty" : "muted") + '" data-dirty-hint>' +
+      (ui.draftDirty ? "有未保存的修改" : "已与保存内容一致") + "</span></div>" +
+      '<span class="spacer"></span>' +
+      '<button class="btn" data-act="settings-cancel">放弃修改</button>' +
+      '<button class="btn btn-primary" data-act="settings-save">保存</button>' +
+      "</div>" +
+      '<div class="card">' +
       '<div class="card-head"><div class="card-title">登记项</div>' +
       '<button class="btn btn-primary btn-sm" data-act="field-add">＋ 新增登记项</button></div>' +
       '<table class="table"><thead><tr><th class="num">顺序</th><th>名称</th><th>类型</th><th>必填</th><th>状态</th><th>操作</th></tr></thead>' +
@@ -1209,11 +1254,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             var requiredVal = mask.querySelector("[data-fm-required]").checked;
             var optionVals = Array.prototype.map.call(mask.querySelectorAll("[data-opt]"), function (i) { return i.value; });
             var payload = { label: labelVal, type: typeVal, required: requiredVal, options: optionVals };
-            var res = editing ? opUpdateField(field.id, payload) : opAddField(payload);
+            var res = ui.draft
+              ? (editing ? dUpdateField(field.id, payload) : dAddField(payload))
+              : (editing ? opUpdateField(field.id, payload) : opAddField(payload));
             if (!res.ok) { showFieldErrors(mask, res.errors || { label: res.error || "保存失败" }); return false; }
             close();
             refresh();
-            toast(editing ? "已保存" : "已添加登记项");
+            if (ui.draft) toast(editing ? "已修改，点「保存」后生效" : "已添加，点「保存」后生效");
+            else toast(editing ? "已保存" : "已添加登记项");
           }
         }
       ]
@@ -1234,10 +1282,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       dangerText: "删除后无法恢复，建议先导出备份。",
       okText: "删除",
       onOk: function () {
-        var r = opDeleteField(id);
+        var r = ui.draft ? dDeleteField(id) : opDeleteField(id);
         if (!r.ok) { toast(r.error || "删除失败", "err"); return; }
         refresh();
-        toast("已删除登记项");
+        toast(ui.draft ? "已移除，点「保存」后生效" : "已删除登记项");
       }
     });
   }
@@ -1277,7 +1325,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
           onClick: function (close) {
             var mask = inst.el;
             var list = Array.prototype.map.call(mask.querySelectorAll("[data-opt]"), function (i) { return i.value; });
-            var r = opUpdateFieldOptions(field.id, list);
+            var r = ui.draft ? dUpdateOptions(field.id, list) : opUpdateFieldOptions(field.id, list);
             if (!r.ok) {
               var err = mask.querySelector('[data-err="options"]');
               if (err) { err.textContent = (r.errors && r.errors.options) || r.error || "保存失败"; err.hidden = false; }
@@ -1285,12 +1333,129 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             }
             close();
             refresh();
-            toast("选项已更新");
+            toast(ui.draft ? "已更新，点「保存」后生效" : "选项已更新");
           }
         }
       ]
     });
     return inst;
+  }
+
+  /* ---------- 设置页草稿：先改后保存 ---------- */
+  function ensureSettingsDraft() {
+    if (!ui.draft) ui.draft = { fields: clone(state.fields) };
+    return ui.draft;
+  }
+  function draftFieldById(id) {
+    var list = (ui.draft && ui.draft.fields) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function currentFieldById(id) { return ui.draft ? draftFieldById(id) : fieldById(id); }
+  function dAddField(def) {
+    var list = ui.draft.fields;
+    var v = validateFieldDef(def, list, null);
+    if (!v.ok) return { ok: false, errors: v.errors };
+    var field = {
+      id: uid("fd_"),
+      key: uid("f_"),
+      label: trimmed(def.label),
+      type: def.type,
+      required: !!def.required,
+      order: nextOrder(list),
+      enabled: true,
+      builtin: false,
+      options: (def.options || []).map(trimmed).filter(Boolean)
+    };
+    list.push(field);
+    ui.draftDirty = true;
+    return { ok: true, field: field };
+  }
+  function dUpdateField(id, def) {
+    var f = draftFieldById(id);
+    if (!f) return { ok: false, error: "登记项不存在" };
+    if (f.key === "name") return { ok: false, error: "设备名称不可修改" };
+    var options = (def.options || []).map(trimmed).filter(Boolean);
+    var v = validateFieldDef({ label: def.label, type: f.type, options: options }, ui.draft.fields, id);
+    if (!v.ok) return { ok: false, errors: v.errors };
+    f.label = trimmed(def.label);
+    f.required = !!def.required;
+    if (f.type === "select") f.options = options;
+    ui.draftDirty = true;
+    return { ok: true };
+  }
+  function dToggleField(id) {
+    var f = draftFieldById(id);
+    if (!f) return { ok: false, error: "登记项不存在" };
+    if (f.key === "name") return { ok: false, error: "设备名称不能停用" };
+    f.enabled = !f.enabled;
+    ui.draftDirty = true;
+    return { ok: true, enabled: f.enabled };
+  }
+  function dDeleteField(id) {
+    var f = draftFieldById(id);
+    if (!f) return { ok: false, error: "登记项不存在" };
+    if (f.builtin) return { ok: false, error: "默认登记项不能删除" };
+    var affected = 0;
+    state.devices.forEach(function (d) { if (trimmed((d.values || {})[f.key])) affected++; });
+    ui.draft.fields = ui.draft.fields.filter(function (x) { return x.id !== id; });
+    ui.draftDirty = true;
+    return { ok: true, affected: affected };
+  }
+  function dMoveField(id, dir) {
+    var fs = sortedFields(ui.draft.fields);
+    var i = -1;
+    for (var k = 0; k < fs.length; k++) if (fs[k].id === id) i = k;
+    if (i < 0 || !canMove(fs, i, dir)) return { ok: false, error: "无法移动" };
+    var j = i + dir;
+    var tmp = fs[i].order;
+    fs[i].order = fs[j].order;
+    fs[j].order = tmp;
+    ui.draftDirty = true;
+    return { ok: true };
+  }
+  function dUpdateOptions(id, list) {
+    var f = draftFieldById(id);
+    if (!f) return { ok: false, error: "登记项不存在" };
+    if (f.type !== "select") return { ok: false, error: "只有下拉类型才有选项" };
+    var opts = [];
+    (list || []).forEach(function (o) {
+      var v = trimmed(o);
+      if (v && opts.indexOf(v) < 0) opts.push(v);
+    });
+    if (!opts.length) return { ok: false, errors: { options: "至少需要 1 个选项" } };
+    f.options = opts;
+    ui.draftDirty = true;
+    return { ok: true, options: opts };
+  }
+  function saveSettingsDraft() {
+    if (!ui.draft) return { ok: false };
+    var list = ui.draft.fields;
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i], label = trimmed(f.label);
+      if (!label) { toast("登记项名称不能为空", "err"); return { ok: false }; }
+      if (label.length > 20) { toast("「" + label + "」名称过长", "err"); return { ok: false }; }
+      if (seen[label.toLowerCase()]) { toast("登记项「" + label + "」重名", "err"); return { ok: false }; }
+      seen[label.toLowerCase()] = true;
+      if (f.type === "select" && !(f.options || []).map(trimmed).filter(Boolean).length) {
+        toast("「" + label + "」至少需要一个选项", "err");
+        return { ok: false };
+      }
+    }
+    var r = commit(function (s) { s.fields = clone(list); });
+    if (!r.ok) { toast("保存失败", "err"); return { ok: false }; }
+    ui.draft = null;
+    ui.draftDirty = false;
+    render();
+    toast("设置已保存");
+    return { ok: true };
+  }
+  function cancelSettingsDraft() {
+    ui.draft = null;
+    ui.draftDirty = false;
+    render();
+    toast("已放弃修改");
   }
 
   var OPS = {
@@ -1306,38 +1471,44 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   var ACTION_HANDLERS = {
     "hide-storage-banner": function () { hideStorageBanner(); },
     "field-add": function () { openFieldModal(null); },
-    "field-edit": function (el) { var f = fieldById(el.getAttribute("data-id")); if (f) openFieldModal(f); },
-    "field-up": function (el) { if (opMoveField(el.getAttribute("data-id"), -1).ok) refresh(); },
-    "field-down": function (el) { if (opMoveField(el.getAttribute("data-id"), 1).ok) refresh(); },
+    "field-edit": function (el) { var f = currentFieldById(el.getAttribute("data-id")); if (f) openFieldModal(f); },
+    "field-up": function (el) {
+      var r = ui.draft ? dMoveField(el.getAttribute("data-id"), -1) : opMoveField(el.getAttribute("data-id"), -1);
+      if (r.ok) refresh();
+    },
+    "field-down": function (el) {
+      var r = ui.draft ? dMoveField(el.getAttribute("data-id"), 1) : opMoveField(el.getAttribute("data-id"), 1);
+      if (r.ok) refresh();
+    },
     "field-toggle": function (el) {
       var id = el.getAttribute("data-id");
-      var f = fieldById(id);
+      var f = currentFieldById(id);
       if (!f) return;
+      var doToggle = function () {
+        var r = ui.draft ? dToggleField(id) : opToggleField(id);
+        if (!r.ok) { toast(r.error || "操作失败", "err"); return; }
+        refresh();
+        toast(r.enabled ? "已启用该登记项" : "已停用该登记项");
+      };
       if ((f.key === "dept" || f.key === "division") && f.enabled) {
         confirmDialog({
           title: "停用「" + f.label + "」？",
           bodyHTML: "<p>停用后，该登记项在登记表单和详情里不再显示，已有数据会保留。</p>" +
             "<p>设备管理中的分组将归入「未分类」。</p>",
           okText: "停用",
-          onOk: function () {
-            var r = opToggleField(id);
-            if (!r.ok) { toast(r.error || "操作失败", "err"); return; }
-            refresh();
-            toast("已停用该登记项");
-          }
+          onOk: doToggle
         });
         return;
       }
-      var r0 = opToggleField(id);
-      if (!r0.ok) { toast(r0.error || "操作失败", "err"); return; }
-      refresh();
-      toast(r0.enabled ? "已启用该登记项" : "已停用该登记项");
+      doToggle();
     },
     "field-delete": function (el) { confirmDeleteField(el.getAttribute("data-id")); },
     "field-options": function (el) {
-      var f = fieldById(el.getAttribute("data-id"));
+      var f = currentFieldById(el.getAttribute("data-id"));
       if (f) openOptionsModal(f);
     },
+    "settings-save": function () { saveSettingsDraft(); },
+    "settings-cancel": function () { cancelSettingsDraft(); },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -2099,6 +2270,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       s.prefs = next.prefs;
     });
     if (!r.ok) return { ok: false, error: r.error || "写入失败" };
+    ui.draft = null;
+    ui.draftDirty = false;
     return { ok: true, devices: next.devices.length, fields: next.fields.length };
   }
   function previewImport(obj) {
@@ -2133,6 +2306,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     ui.dirty = false;
     ui.focusDivision = "";
     ui.form = { values: {}, errors: {}, editingId: null };
+    ui.draft = null;
+    ui.draftDirty = false;
     if (location.hash !== "#/home" && location.hash !== "") location.hash = "#/home";
     render();
     toast("已清空全部数据");
@@ -2298,7 +2473,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!location.hash) location.replace("#/home");
     else { ui.route = p.route; render(); }
     window.addEventListener("beforeunload", function (e) {
-      if (ui.dirty) { e.preventDefault(); e.returnValue = ""; return ""; }
+      if (ui.dirty || ui.draftDirty) { e.preventDefault(); e.returnValue = ""; return ""; }
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
@@ -2359,6 +2534,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ui.form = { values: {}, errors: {}, editingId: null };
       ui.dirty = false;
       ui.focusDivision = "";
+      ui.draft = null;
+      ui.draftDirty = false;
       seedDefaultsIfNeeded(store);
       store.write(KEYS.fields, state.fields);
       store.write(KEYS.devices, state.devices);
