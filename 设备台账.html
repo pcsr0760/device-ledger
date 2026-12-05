@@ -1032,8 +1032,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       if (canMove(fields, i, 1)) acts.push('<button class="btn btn-sm btn-ghost" data-act="field-down" data-id="' + escapeHtml(f.id) + '">下移</button>');
       if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-toggle" data-id="' + escapeHtml(f.id) + '">' + (f.enabled ? "停用" : "启用") + "</button>");
       if (f.type === "select") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-options" data-id="' + escapeHtml(f.id) + '">选项</button>');
+      if (f.key !== "name") acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
       if (!f.builtin) {
-        acts.push('<button class="btn btn-sm btn-ghost" data-act="field-edit" data-id="' + escapeHtml(f.id) + '">编辑</button>');
         acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
       }
       if (f.key === "name") acts.push('<span class="muted small">锁定</span>');
@@ -1099,18 +1099,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function opUpdateField(id, def) {
     var f = fieldById(id);
     if (!f) return { ok: false, error: "登记项不存在" };
-    if (f.builtin) return { ok: false, error: "默认登记项不能修改" };
-    var v = validateFieldDef({ label: def.label, type: def.type || f.type, options: def.options }, state.fields, id);
-    if (!v.ok) return { ok: false, errors: v.errors };
+    if (f.key === "name") return { ok: false, error: "设备名称不可修改" };
     var label = trimmed(def.label);
     var options = (def.options || []).map(trimmed).filter(Boolean);
+    var v = validateFieldDef({ label: label, type: f.type, options: options }, state.fields, id);
+    if (!v.ok) return { ok: false, errors: v.errors };
     var r = commit(function (s) {
       var t = null;
       for (var i = 0; i < s.fields.length; i++) if (s.fields[i].id === id) t = s.fields[i];
       if (!t) return false;
       t.label = label;
       t.required = !!def.required;
-      t.options = options;
+      if (t.type === "select") t.options = options;
     });
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }

@@ -1197,6 +1197,55 @@
     ok(document.querySelector("#home-results .device-name").textContent.indexOf("甲设备") >= 0);
   });
 
+  T("P1-15", "默认字段可以改名", function () {
+    reset();
+    var r = L.ops.updateField("fd_user", { label: "负责人", required: false });
+    ok(r.ok, r.errors ? JSON.stringify(r.errors) : "改名应成功");
+    go("register");
+    var labels = Array.prototype.map.call(document.querySelectorAll("#reg-form .field label"), function (e) {
+      return e.textContent.replace("*", "");
+    });
+    ok(labels.indexOf("负责人") >= 0, "表单应显示新名称");
+    ok(labels.indexOf("使用人") < 0, "旧名称不应出现");
+    var rec = L.ops.addDevice({ name: "A", user: "张三" });
+    ok(rec.ok);
+    eq(L.state.devices[0].values.user, "张三", "数据键不应随名称改变");
+    eq(L.core.readState(L.store).fields.filter(function (f) { return f.key === "user"; })[0].label, "负责人");
+  });
+
+  T("P1-16", "默认字段必填可以更改", function () {
+    reset();
+    var r = L.ops.updateField("fd_ip", { label: "IP地址", required: true });
+    ok(r.ok, "设置必填应成功");
+    go("register");
+    var input = document.querySelector('[data-field="ip"]');
+    ok(input.closest(".field").querySelector("label").textContent.indexOf("*") >= 0, "应显示必填星号");
+    setField("name", "A");
+    clickAct("register-save");
+    eq(L.state.devices.length, 0, "缺少必填项不应保存");
+    ok(document.querySelector('[data-err-for="ip"]').textContent.indexOf("请填写") >= 0);
+    var r2 = L.ops.updateField("fd_ip", { label: "IP地址", required: false });
+    ok(r2.ok);
+    go("register");
+    ok(document.querySelector('[data-field="ip"]').closest(".field").querySelector("label").textContent.indexOf("*") < 0, "取消必填后应无星号");
+  });
+
+  T("P1-17", "设备名称仍然锁定", function () {
+    reset();
+    var r = L.ops.updateField("fd_name", { label: "资产名称", required: true });
+    ok(!r.ok, "设备名称不应允许修改");
+    go("settings");
+    eq(document.querySelector('[data-row-field="fd_name"]').querySelectorAll("[data-act='field-edit']").length, 0, "设备名称不应有编辑按钮");
+    ok(document.querySelector('[data-row-field="fd_user"]').querySelector("[data-act='field-edit']"), "其他默认项应有编辑按钮");
+  });
+
+  T("P1-18", "改名不能与其他登记项重名", function () {
+    reset();
+    var r = L.ops.updateField("fd_user", { label: "设备类型", required: false });
+    ok(!r.ok, "重名应被拒绝");
+    ok(r.errors && r.errors.label, "应返回名称错误");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
