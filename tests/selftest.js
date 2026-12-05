@@ -210,12 +210,12 @@
     ok(rb.order < ra.order, "乙应排到甲之前");
   });
 
-  T("P1-08", "自定义项不能移到默认项之间", function () {
+  T("P1-08", "自定义项可以移到默认项之间", function () {
     reset();
     var c = L.ops.addField({ label: "丙", type: "text" }).field;
     var r = L.ops.moveField(c.id, -1);
-    ok(!r.ok, "跨默认/自定义分组移动应失败");
-    eq(L.ops.fieldById(c.id).order, c.order);
+    ok(r.ok, "应允许跨分组移动");
+    ok(L.ops.fieldById(c.id).order < c.order);
   });
 
   T("P1-09", "停用与启用登记项", function () {
@@ -258,7 +258,7 @@
     ok(document.querySelector("[data-act='field-up']"), "应有上移按钮");
     ok(document.querySelector("[data-act='field-down']"), "应有下移按钮");
     ok(document.querySelector("[data-act='field-toggle']"), "应有停用按钮");
-    eq(document.querySelectorAll(".badge-builtin").length, 5, "默认项应有 5 个默认标记");
+    eq(document.querySelectorAll(".badge-builtin").length, 0, "不应再有默认标记");
   });
 
   /* ---------------- P2 设备登记 ---------------- */
@@ -1449,6 +1449,31 @@
     eq(L.state.devices.filter(function (d) { return ids.indexOf(d.id) >= 0 && d.values.division === "总部"; }).length, 2);
     eq(document.getElementById("sel-bar").textContent, "", "移动后应清空选择");
     eq(L.core.readState(L.store).devices.filter(function (d) { return ids.indexOf(d.id) >= 0 && d.values.division === "总部"; }).length, 2);
+  });
+
+  T("P1-25", "所有登记项的顺序都可调整", function () {
+    reset();
+    var nameF = L.state.fields.filter(function (f) { return f.key === "name"; })[0];
+    var before = nameF.order;
+    var r = L.ops.moveField(nameF.id, 1);
+    ok(r.ok, "设备类型也应可下移");
+    ok(L.ops.fieldById(nameF.id).order > before);
+    var r2 = L.ops.moveField(nameF.id, -1);
+    ok(r2.ok);
+    eq(L.ops.fieldById(nameF.id).order, before);
+  });
+
+  T("P1-26", "预设管理与登记管理的名称对应", function () {
+    reset();
+    go("settings");
+    var presetCard = Array.prototype.filter.call(document.querySelectorAll(".card"), function (c) {
+      return c.textContent.indexOf("预设管理") >= 0;
+    })[0];
+    ok(!!presetCard, "应有预设管理卡片");
+    var text = presetCard.textContent;
+    ok(text.indexOf("设备类型") >= 0, "应显示设备类型");
+    ok(text.indexOf("所属部门") >= 0, "应显示所属部门");
+    ok(text.indexOf("所属分部") >= 0, "应显示所属分部");
   });
 
   /* ---------------- 输出 ---------------- */

@@ -1237,7 +1237,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       acts.push('<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="field-delete" data-id="' + escapeHtml(f.id) + '">删除</button>');
       return '<tr data-row-field="' + escapeHtml(f.id) + '">' +
         '<td class="num">' + (i + 1) + "</td>" +
-        "<td>" + escapeHtml(f.label) + (f.builtin ? ' <span class="badge badge-builtin">默认</span>' : "") + "</td>" +
+        "<td>" + escapeHtml(f.label) + "</td>" +
         "<td>" + escapeHtml(TYPE_NAME[f.type] || f.type) + "</td>" +
         "<td>" + (f.required ? "是" : "否") + "</td>" +
         '<td><span class="badge ' + (f.enabled ? "badge-ok" : "badge-off") + '">' + (f.enabled ? "启用" : "停用") + "</span></td>" +
@@ -1254,7 +1254,15 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
 
   function presetsHTML() {
-    var defs = [["type", "设备类型"], ["dept", "部门"], ["division", "分部"]];
+    function labelOf(key, fallback) {
+      var f = state.fields.filter(function (x) { return x.key === key; })[0];
+      return f ? f.label : fallback;
+    }
+    var defs = [
+      ["type", labelOf("name", "设备类型")],
+      ["dept", labelOf("dept", "所属部门")],
+      ["division", labelOf("division", "所属分部")]
+    ];
     var rows = defs.map(function (p) {
       var n = ((ui.draft && ui.draft.presets && ui.draft.presets[p[0]]) || []).length;
       return '<div class="preset-row"><span>' + p[1] + "预设</span>" +
@@ -1306,10 +1314,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function canMove(fields, i, dir) {
     var j = i + dir;
-    if (j < 0 || j >= fields.length) return false;
-    var a = fields[i], b = fields[j];
-    if (a.key === "name" || b.key === "name") return false;
-    return !!a.builtin === !!b.builtin;
+    return j >= 0 && j < fields.length;
   }
   function nextOrder(fields) {
     var max = -1;
