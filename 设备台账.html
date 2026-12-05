@@ -365,6 +365,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 .div-meta{font-size:13px;color:var(--muted)}
 .opt-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
 .opt-row .input{flex:1}
+.preset-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.preset-row:last-child{border-bottom:0}
+.preset-row button{margin-left:auto}
 .settings-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow)}
 .dirty{color:#b45309;font-weight:600}
 .checkline{display:flex;align-items:center;gap:8px;font-weight:400!important;cursor:pointer}
@@ -1247,7 +1250,48 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<table class="table"><thead><tr><th class="num">顺序</th><th>名称</th><th>类型</th><th>必填</th><th>状态</th><th>操作</th></tr></thead>' +
       "<tbody>" + rows + "</tbody></table></div>" +
       '<div class="card card-pad mt16 small muted">「停用」只是让登记项在表单里不再显示，已有数据会保留，随时可以启用；「删除」会把该登记项和所有设备上的对应数据一起删掉。</div>' +
+      presetsHTML() +
       dataInfoHTML();
+  }
+
+  function presetsHTML() {
+    var defs = [["type", "设备类型"], ["dept", "部门"], ["division", "分部"]];
+    var rows = defs.map(function (p) {
+      var n = ((ui.draft && ui.draft.presets && ui.draft.presets[p[0]]) || []).length;
+      return '<div class="preset-row"><span>' + p[1] + "预设</span>" +
+        '<span class="muted small">' + n + " 项</span>" +
+        '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + p[0] + '">管理</button></div>';
+    }).join("");
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">预设选项</div></div>' +
+      '<div class="card-body">' + rows +
+      '<div class="small muted mt8">预设会出现在登记时的输入建议里，也可以直接输入预设之外的新值。</div></div></div>';
+  }
+
+  function openPresetModal(kind) {
+    var names = { type: "设备类型", dept: "部门", division: "分部" };
+    var list = (ui.draft.presets[kind] || []).slice();
+    var rows = list.length ? list.map(optionRowHTML).join("") : optionRowHTML("");
+    var inst = openModal({
+      title: "管理" + names[kind] + "预设",
+      body: '<div class="field"><label>预设值</label><div data-options-list>' + rows + "</div>" +
+        '<button class="btn btn-sm" data-act="opt-add">＋ 添加</button>' +
+        '<div class="hint">保存设置后生效；登记时可从中选择，也可直接输入新值。</div></div>',
+      actions: [
+        { key: "cancel", label: "取消" },
+        {
+          key: "save", label: "保存", kind: "primary", onClick: function (close) {
+            var vals = Array.prototype.map.call(inst.el.querySelectorAll("[data-opt]"), function (i) { return i.value; });
+            var clean = uniq(vals);
+            if (!clean.length) { toast("至少保留一个预设值", "err"); return false; }
+            ui.draft.presets[kind] = clean;
+            ui.draftDirty = true;
+            close();
+            refresh();
+            toast("预设已更新，点「保存」后生效");
+          }
+        }
+      ]
+    });
   }
 
   VIEWS = { home: viewHome, register: viewRegister, manage: viewManage, settings: viewSettings };
@@ -1495,7 +1539,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   /* ---------- 设置页草稿：先改后保存 ---------- */
   function ensureSettingsDraft() {
-    if (!ui.draft) ui.draft = { fields: clone(state.fields) };
+    if (!ui.draft) ui.draft = { fields: clone(state.fields), presets: clone(state.presets || { type: [], dept: [], division: [] }) };
     return ui.draft;
   }
   function draftFieldById(id) {
@@ -1595,7 +1639,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         return { ok: false };
       }
     }
-    var r = commit(function (s) { s.fields = clone(list); });
+    var r = commit(function (s) {
+      s.fields = clone(list);
+      s.presets = clone(ui.draft.presets);
+    });
     if (!r.ok) { toast("保存失败", "err"); return { ok: false }; }
     ui.draft = null;
     ui.draftDirty = false;
@@ -1661,6 +1708,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     },
     "settings-save": function () { saveSettingsDraft(); },
     "settings-cancel": function () { cancelSettingsDraft(); },
+    "preset-edit": function (el) { openPresetModal(el.getAttribute("data-kind")); },
     "opt-add": function (el) {
       var list = el.parentNode.querySelector("[data-options-list]");
       if (!list) return;
@@ -1710,14 +1758,17 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (el) el.hidden = !hasFormContent();
   }
   function comboOptions(key) {
+    var presetKey = key === "name" ? "type" : key;
+    var base = (state.presets && state.presets[presetKey]) || [];
     var counts = {};
     state.devices.forEach(function (d) {
       var v = trimmed((d.values || {})[key]);
       if (v) counts[v] = (counts[v] || 0) + 1;
     });
-    return Object.keys(counts)
-      .sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b, "zh-Hans-CN"); })
-      .slice(0, 50);
+    var hist = Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b, "zh-Hans-CN");
+    });
+    return uniq(base.concat(hist)).slice(0, 50);
   }
 
   var comboKey = null, comboActive = -1;
@@ -1856,7 +1907,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       return '<select class="' + cls + '" ' + common + ">" + opts.join("") + "</select>";
     }
     var maxAttr = ' maxlength="' + maxLenOf(f) + '"';
-    if (f.key === "dept" || f.key === "division") {
+    if (f.key === "dept" || f.key === "division" || f.key === "name") {
       return '<div class="combo" data-combo="' + escapeHtml(f.key) + '">' +
         '<input class="' + cls + '" type="text" autocomplete="off" ' + common + maxAttr +
         ' value="' + escapeHtml(v) + '" placeholder="选择或输入">' +

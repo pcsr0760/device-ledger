@@ -1436,6 +1436,24 @@
     ok(r.error.indexOf("至少") >= 0);
   });
 
+  T("P1-24", "预设选项可维护并用于登记建议", function () {
+    reset();
+    go("settings");
+    document.querySelector('[data-act="preset-edit"][data-kind="dept"]').click();
+    var inputs = document.querySelectorAll(".modal [data-opt]");
+    inputs[0].value = "财务部";
+    document.querySelector('[data-modal-action="save"]').click();
+    clickAct("settings-save");
+    eq(L.state.presets.dept, ["财务部"]);
+    go("register");
+    var d = document.querySelector('[data-field="dept"]');
+    d.focus();
+    ok(document.querySelector('[data-combo-list="dept"]').textContent.indexOf("财务部") >= 0, "部门预设应出现在登记建议中");
+    var n = document.querySelector('[data-field="name"]');
+    n.focus();
+    ok(document.querySelector('[data-combo-list="name"]').textContent.indexOf("台式机") >= 0, "设备类型预设应出现在登记建议中");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
