@@ -1,0 +1,1110 @@
+/* 设备台账 · 自检套件
+ * 由 设备台账.html?selftest=1 加载。
+ * 只使用 window.__ledger 暴露的接口与真实 DOM，不修改产品逻辑。
+ */
+(function () {
+  "use strict";
+  var L = window.__ledger;
+  var cases = [];
+  var runtimeErrors = [];
+
+  window.addEventListener("error", function (e) { runtimeErrors.push(String(e.message || e)); });
+  var origError = console.error;
+  console.error = function () {
+    runtimeErrors.push(Array.prototype.slice.call(arguments).join(" "));
+    origError.apply(console, arguments);
+  };
+
+  function T(id, name, fn) {
+    try {
+      var r = fn();
+      cases.push({ id: id, name: name, ok: r !== false, detail: typeof r === "string" ? r : "" });
+    } catch (e) {
+      cases.push({ id: id, name: name, ok: false, detail: String((e && e.message) || e) });
+    }
+  }
+  function eq(actual, expected, label) {
+    var a = JSON.stringify(actual), b = JSON.stringify(expected);
+    if (a !== b) throw new Error((label ? label + "：" : "") + "期望 " + b + "，实际 " + a);
+  }
+  function ok(cond, label) { if (!cond) throw new Error(label || "断言失败"); }
+  function reset() {
+    L.resetAll();
+    document.getElementById("storage-banner").hidden = true;
+    document.getElementById("toast-root").innerHTML = "";
+    document.getElementById("modal-root").innerHTML = "";
+    document.getElementById("drawer-root").innerHTML = "";
+  }
+  function fireHash() { window.dispatchEvent(new Event("hashchange")); }
+  function go(route) { location.hash = "#/" + route; fireHash(); }
+
+  /* ---------------- P0 骨架 ---------------- */
+  T("P0-01", "首次启动生成 5 个默认登记项", function () {
+    reset();
+    var labels = L.state.fields.map(function (f) { return f.label; });
+    eq(labels, ["设备名称", "使用人", "IP地址", "所属部门", "所属分部"]);
+    ok(L.state.fields.every(function (f) { return f.enabled && f.builtin; }), "默认项应全部启用且为内置");
+    ok(L.state.fields[0].required, "设备名称必须必填");
+    eq(L.state.devices.length, 0);
+  });
+
+  T("P0-02", "默认登记项写入本地存储", function () {
+    var raw = localStorage.getItem("deviceLedger.fields");
+    ok(!!raw, "fields 应已写入");
+    eq(JSON.parse(raw).length, 5);
+  });
+
+  T("P0-03", "提交后重新读取数据仍在", function () {
+    reset();
+    var r = L.commit(function (s) {
+      s.devices.push({ id: "d-test-1", values: { name: "测试机", user: "张三" }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    });
+    ok(r.ok, "提交应成功");
+    var reloaded = L.core.readState(L.store);
+    eq(reloaded.devices.length, 1);
+    eq(reloaded.devices[0].values.name, "测试机");
+    ok(!!L.state.meta.lastSavedAt, "应记录最近保存时间");
+  });
+
+  T("P0-04", "写入失败时回滚且提示", function () {
+    reset();
+    var before = JSON.stringify(L.state.devices);
+    var original = localStorage.setItem;
+    localStorage.setItem = function () { throw new Error("quota exceeded"); };
+    var r = L.commit(function (s) { s.devices.push({ id: "x", values: { name: "不该存在" } }); });
+    localStorage.setItem = original;
+    ok(!r.ok, "写入失败应返回 ok:false");
+    eq(JSON.stringify(L.state.devices), before, "内存状态不应改变");
+    ok(!document.getElementById("storage-banner").hidden, "应显示存储失败横幅");
+    var reloaded = L.core.readState(L.store);
+    eq(reloaded.devices.length, 0, "磁盘数据不应被部分写入");
+  });
+
+  T("P0-05", "路由切换与导航高亮", function () {
+    reset();
+    go("manage");
+    eq(L.ui.route, "manage");
+    eq(document.getElementById("page-title").textContent, "设备管理");
+    var active = document.querySelector(".nav-item.active");
+    ok(active && active.getAttribute("data-nav") === "manage", "设备管理应高亮");
+  });
+
+  T("P0-06", "未知路由回到首页", function () {
+    location.hash = "#/not-exist";
+    fireHash();
+    eq(L.ui.route, "home");
+    eq(document.getElementById("page-title").textContent, "首页总览");
+  });
+
+  T("P0-07", "toast 提示可显示", function () {
+    reset();
+    L.toast("已保存");
+    var t = document.querySelector("#toast-root .toast");
+    ok(!!t, "应出现提示条");
+    eq(t.textContent, "已保存");
+  });
+
+  T("P0-08", "弹窗可打开并可关闭", function () {
+    var m = L.openModal({ title: "测试弹窗", body: "<p>内容</p>", actions: [{ key: "ok", label: "好", kind: "primary" }] });
+    ok(document.querySelector(".modal-mask"), "应出现弹窗");
+    eq(document.querySelector(".modal-head h2").textContent, "测试弹窗");
+    L.closeTopModal();
+    ok(!document.querySelector(".modal-mask"), "弹窗应关闭");
+  });
+
+  T("P0-09", "侧栏总台数展示", function () {
+    reset();
+    eq(document.getElementById("sb-total").textContent, "共 0 台");
+  });
+
+  T("P0-10", "高亮渲染对 HTML 安全", function () {
+    var html = L.core.renderHighlighted("<b>abc</b>", ["b"]);
+    ok(html.indexOf("&lt;") === 0, "开头尖括号应被转义");
+    ok(html.indexOf("&gt;") > 0, "结尾尖括号应被转义");
+    ok(html.indexOf("<b>") < 0 && html.indexOf("</b>") < 0, "不得输出原始标签");
+    ok(html.indexOf("<mark>b</mark>") > 0, "命中词应高亮");
+  });
+
+  T("P0-11", "布局骨架完整", function () {
+    ok(document.getElementById("sidebar"), "侧栏应存在");
+    eq(document.querySelectorAll("[data-nav]").length, 4);
+    ok(document.getElementById("view"), "内容区应存在");
+    ok(!document.getElementById("storage-banner") || document.getElementById("storage-banner").hidden, "正常时不应显示红色横幅");
+  });
+
+  T("P0-12", "运行期间无脚本错误", function () {
+    eq(runtimeErrors, [], "不应有运行时错误");
+  });
+
+  /* ---------------- P1 登记项设置 ---------------- */
+  T("P1-01", "设置页显示 5 个默认项且设备名称锁定", function () {
+    reset();
+    go("settings");
+    var rows = document.querySelectorAll("[data-row-field]");
+    eq(rows.length, 5);
+    ok(rows[0].textContent.indexOf("设备名称") >= 0, "第一行应为设备名称");
+    eq(rows[0].querySelectorAll("[data-act='field-toggle']").length, 0, "设备名称不应有停用按钮");
+    eq(rows[0].querySelectorAll("[data-act='field-delete']").length, 0, "设备名称不应有删除按钮");
+    ok(rows[1].querySelector("[data-act='field-toggle']"), "使用人应有停用按钮");
+    eq(rows[1].querySelectorAll("[data-act='field-delete']").length, 0, "默认项不应有删除按钮");
+  });
+
+  T("P1-02", "新增自定义登记项并持久化", function () {
+    reset();
+    var r = L.ops.addField({ label: "设备型号", type: "text", required: false });
+    ok(r.ok, r.errors ? JSON.stringify(r.errors) : "新增应成功");
+    L.refresh();
+    go("settings");
+    eq(document.querySelectorAll("[data-row-field]").length, 6);
+    var last = document.querySelectorAll("[data-row-field]")[5];
+    ok(last.textContent.indexOf("设备型号") >= 0);
+    var reloaded = L.core.readState(L.store);
+    eq(reloaded.fields.length, 6);
+    eq(reloaded.fields[5].label, "设备型号");
+    ok(reloaded.fields[5].key.indexOf("f_") === 0, "自定义项 key 应以 f_ 开头");
+  });
+
+  T("P1-03", "重名登记项被拦截", function () {
+    reset();
+    L.ops.addField({ label: "设备型号", type: "text" });
+    var r = L.ops.addField({ label: "设备型号", type: "text" });
+    ok(!r.ok, "重名应失败");
+    ok(r.errors && r.errors.label, "应给出名称错误");
+  });
+
+  T("P1-04", "空名称与超长名称被拦截", function () {
+    reset();
+    ok(!L.ops.addField({ label: "   ", type: "text" }).ok, "空名称应失败");
+    ok(!L.ops.addField({ label: "一二三四五六七八九十一二三四五六七八九十一", type: "text" }).ok, "21 字应失败");
+    ok(L.ops.addField({ label: "一二三四五六七八九十一二三四五六七八九十", type: "text" }).ok, "20 字应成功");
+  });
+
+  T("P1-05", "下拉类型必须有选项", function () {
+    reset();
+    ok(!L.ops.addField({ label: "状态", type: "select", options: ["  "] }).ok, "空选项应失败");
+    var r = L.ops.addField({ label: "状态", type: "select", options: ["在用", "报废"] });
+    ok(r.ok, "有选项应成功");
+    eq(r.field.options, ["在用", "报废"]);
+  });
+
+  T("P1-06", "非法类型被拦截", function () {
+    reset();
+    var r = L.ops.addField({ label: "坏类型", type: "bogus" });
+    ok(!r.ok);
+  });
+
+  T("P1-07", "上移改变顺序并持久化", function () {
+    reset();
+    var a = L.ops.addField({ label: "甲", type: "text" }).field;
+    var b = L.ops.addField({ label: "乙", type: "text" }).field;
+    ok(b.order > a.order, "乙初始应在甲之后");
+    var r = L.ops.moveField(b.id, -1);
+    ok(r.ok, "上移应成功");
+    var reloaded = L.core.readState(L.store);
+    var rb = reloaded.fields.filter(function (f) { return f.id === b.id; })[0];
+    var ra = reloaded.fields.filter(function (f) { return f.id === a.id; })[0];
+    ok(rb.order < ra.order, "乙应排到甲之前");
+  });
+
+  T("P1-08", "自定义项不能移到默认项之间", function () {
+    reset();
+    var c = L.ops.addField({ label: "丙", type: "text" }).field;
+    var r = L.ops.moveField(c.id, -1);
+    ok(!r.ok, "跨默认/自定义分组移动应失败");
+    eq(L.ops.fieldById(c.id).order, c.order);
+  });
+
+  T("P1-09", "停用与启用登记项", function () {
+    reset();
+    var r = L.ops.toggleField("fd_user");
+    ok(r.ok && r.enabled === false);
+    eq(L.core.readState(L.store).fields.filter(function (f) { return f.key === "user"; })[0].enabled, false);
+    var r2 = L.ops.toggleField("fd_user");
+    ok(r2.ok && r2.enabled === true);
+  });
+
+  T("P1-10", "设备名称不可停用也不可删除", function () {
+    reset();
+    ok(!L.ops.toggleField("fd_name").ok, "不应允许停用设备名称");
+    ok(!L.ops.deleteField("fd_name").ok, "不应允许删除设备名称");
+    ok(!L.ops.deleteField("fd_user").ok, "默认项都不应允许删除");
+  });
+
+  T("P1-11", "删除自定义项连带清除数据", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    L.commit(function (s) {
+      s.devices.push({ id: "d1", values: { name: "主机", [f.key]: "ThinkPad" }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      s.devices.push({ id: "d2", values: { name: "打印机", [f.key]: "" }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    });
+    var r = L.ops.deleteField(f.id);
+    ok(r.ok);
+    eq(r.affected, 1, "应统计出 1 台受影响");
+    eq(L.state.devices[0].values[f.key], undefined);
+    eq(L.core.readState(L.store).fields.filter(function (x) { return x.id === f.id; }).length, 0);
+  });
+
+  T("P1-12", "设置页操作入口齐全", function () {
+    reset();
+    go("settings");
+    ok(document.querySelector("[data-act='field-add']"), "应有新增按钮");
+    ok(document.querySelector("[data-act='field-up']"), "应有上移按钮");
+    ok(document.querySelector("[data-act='field-down']"), "应有下移按钮");
+    ok(document.querySelector("[data-act='field-toggle']"), "应有停用按钮");
+    eq(document.querySelectorAll(".badge-builtin").length, 5, "默认项应有 5 个默认标记");
+  });
+
+  /* ---------------- P2 设备登记 ---------------- */
+  function setField(key, val) {
+    var el = document.querySelector('[data-field="' + key + '"]');
+    ok(!!el, "找不到字段 " + key);
+    el.value = val;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    return el;
+  }
+  function clickAct(name) {
+    var el = document.querySelector('[data-act="' + name + '"]');
+    ok(!!el, "找不到按钮 " + name);
+    el.click();
+  }
+
+  T("P2-01", "登记表单显示默认五项且部门分部同一行", function () {
+    reset();
+    go("register");
+    ["name", "user", "ip", "dept", "division"].forEach(function (k) {
+      ok(document.querySelector('[data-field="' + k + '"]'), "缺少字段 " + k);
+    });
+    var dept = document.querySelector('[data-field="dept"]');
+    var div = document.querySelector('[data-field="division"]');
+    eq(dept.closest(".form-row"), div.closest(".form-row"), "部门与分部应在同一行");
+    ok(document.querySelector('[data-act="register-save"]'), "应有保存按钮");
+  });
+
+  T("P2-02", "设备名称必填校验", function () {
+    reset();
+    go("register");
+    clickAct("register-save");
+    eq(L.state.devices.length, 0, "不应保存");
+    ok(!document.getElementById("storage-banner") || document.getElementById("storage-banner").hidden);
+    var nameInput = document.querySelector('[data-field="name"]');
+    ok(nameInput.classList.contains("invalid"), "设备名称应标红");
+    var err = document.querySelector('[data-err-for="name"]');
+    ok(err && !err.hidden, "应显示错误提示");
+    ok(document.querySelector("#toast-root .toast"), "应有错误提示条");
+  });
+
+  T("P2-03", "名称超长被拦截", function () {
+    reset();
+    go("register");
+    setField("name", new Array(102).join("测"));
+    clickAct("register-save");
+    eq(L.state.devices.length, 0);
+    var err = document.querySelector('[data-err-for="name"]');
+    ok(err.textContent.indexOf("100") > 0, "应提示最多 100 字");
+  });
+
+  T("P2-04", "纯空格名称视为未填写", function () {
+    reset();
+    go("register");
+    setField("name", "     ");
+    clickAct("register-save");
+    eq(L.state.devices.length, 0);
+    ok(document.querySelector('[data-err-for="name"]').textContent.indexOf("请填写") >= 0);
+  });
+
+  T("P2-05", "保存成功后清空、提示并持久化", function () {
+    reset();
+    go("register");
+    setField("name", "  三楼打印机  ");
+    setField("user", "张三");
+    setField("ip", "192.168.1.21");
+    setField("dept", "行政部");
+    setField("division", "总部");
+    clickAct("register-save");
+    eq(L.state.devices.length, 1);
+    eq(L.state.devices[0].values.name, "三楼打印机", "首尾空格应被去掉");
+    eq(document.getElementById("sb-total").textContent, "共 1 台");
+    eq(document.querySelector('[data-field="name"]').value, "", "表单应清空");
+    eq(L.ui.route, "register", "应停留在登记页");
+    var t = document.querySelector("#toast-root .toast");
+    ok(t && t.textContent === "已保存", "应提示已保存");
+    eq(L.core.readState(L.store).devices.length, 1, "应已写入本地存储");
+    eq(document.activeElement, document.querySelector('[data-field="name"]'), "光标应回到设备名称");
+  });
+
+  T("P2-06", "部门历史值出现在输入建议里", function () {
+    reset();
+    L.ops.addDevice({ name: "A", dept: "行政部", division: "总部" });
+    go("register");
+    var opt = document.querySelector('#dl-dept option[value="行政部"]');
+    ok(!!opt, "部门历史值应出现在建议中");
+    ok(document.querySelector('#dl-division option[value="总部"]'), "分部历史值应出现在建议中");
+  });
+
+  T("P2-07", "IP 重复显示提示但不阻止保存", function () {
+    reset();
+    L.ops.addDevice({ name: "老设备", ip: "10.0.0.1" });
+    go("register");
+    setField("name", "新设备");
+    setField("ip", "10.0.0.1");
+    var warn = document.querySelector("[data-ip-warn]");
+    ok(!warn.hidden, "应显示重复提示");
+    ok(warn.textContent.indexOf("老设备") >= 0, "提示里应包含已有设备名");
+    clickAct("register-save");
+    eq(L.state.devices.length, 2, "重复 IP 不应阻止保存");
+  });
+
+  T("P2-08", "自定义项显示在扩展信息分组", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    go("register");
+    var titles = Array.prototype.map.call(document.querySelectorAll(".section-title"), function (e) { return e.textContent; });
+    ok(titles.indexOf("扩展信息") >= 0, "应有扩展信息分组");
+    ok(document.querySelector('[data-field="' + f.key + '"]'), "应渲染自定义项输入框");
+  });
+
+  T("P2-09", "无自定义项时不显示扩展信息", function () {
+    reset();
+    go("register");
+    var titles = Array.prototype.map.call(document.querySelectorAll(".section-title"), function (e) { return e.textContent; });
+    eq(titles.indexOf("扩展信息"), -1);
+  });
+
+  T("P2-10", "停用的登记项不出现在表单", function () {
+    reset();
+    L.ops.toggleField("fd_user");
+    go("register");
+    eq(document.querySelector('[data-field="user"]'), null);
+    ok(document.querySelector('[data-field="name"]'), "设备名称仍应显示");
+  });
+
+  T("P2-11", "有内容时离开会确认，取消后内容保留", function () {
+    reset();
+    go("register");
+    setField("name", "未保存的设备");
+    eq(L.ui.dirty, true, "应标记为未保存");
+    L.navigate("home");
+    ok(document.querySelector(".modal-mask"), "应弹出离开确认");
+    ok(document.querySelector(".modal-body").textContent.indexOf("还没有保存") >= 0);
+    document.querySelector('[data-modal-action="cancel"]').click();
+    ok(!document.querySelector(".modal-mask"), "确认框应关闭");
+    eq(L.ui.route, "register", "应留在登记页");
+    eq(document.querySelector('[data-field="name"]').value, "未保存的设备", "内容应保留");
+  });
+
+  T("P2-12", "确认离开后内容丢弃并跳转", function () {
+    reset();
+    go("register");
+    setField("name", "要放弃的设备");
+    L.navigate("home");
+    document.querySelector('[data-modal-action="ok"]').click();
+    fireHash();
+    eq(L.ui.route, "home");
+    eq(L.ui.dirty, false);
+    go("register");
+    eq(document.querySelector('[data-field="name"]').value, "");
+  });
+
+  T("P2-13", "数字/日期/下拉/必填类型校验", function () {
+    reset();
+    var n = L.ops.addField({ label: "数量", type: "number" }).field;
+    var d = L.ops.addField({ label: "购置日期", type: "date" }).field;
+    var s = L.ops.addField({ label: "使用状态", type: "select", options: ["在用", "停用"], required: true }).field;
+    var r1 = L.ops.addDevice({ name: "X", [n.key]: "abc" });
+    ok(!r1.ok && r1.errors[n.key], "数字项应拒绝字母");
+    var r2 = L.ops.addDevice({ name: "X", [d.key]: "2026-13-45" });
+    ok(!r2.ok && r2.errors[d.key], "日期项应拒绝非法日期");
+    var r3 = L.ops.addDevice({ name: "X", [s.key]: "不存在" });
+    ok(!r3.ok && r3.errors[s.key], "下拉项应拒绝非选项值");
+    var r4 = L.ops.addDevice({ name: "X" });
+    ok(!r4.ok && r4.errors[s.key], "必填下拉为空应拦截");
+    var r5 = L.ops.addDevice({ name: "X", [n.key]: "12.5", [d.key]: "2026-12-05", [s.key]: "在用" });
+    ok(r5.ok, "合法值应可保存");
+    eq(L.state.devices[0].values[n.key], "12.5");
+  });
+
+  T("P2-14", "空表单取消不弹确认", function () {
+    reset();
+    go("register");
+    clickAct("register-cancel");
+    ok(!document.querySelector(".modal-mask"), "空表单不应弹确认");
+    fireHash();
+    eq(L.ui.route, "home");
+  });
+
+  /* ---------------- P3 设备管理 ---------------- */
+  function seedFour() {
+    reset();
+    L.ops.addDevice({ name: "打印机A", user: "张三", ip: "10.0.0.1", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "服务器B", user: "李四", ip: "10.0.0.2", dept: "技术部", division: "总部" });
+    L.ops.addDevice({ name: "打印机C", user: "王五", ip: "10.0.0.3", dept: "行政部", division: "分公司A" });
+    L.ops.addDevice({ name: "电脑D", user: "赵六", ip: "10.0.0.4", dept: "市场部", division: "分公司A" });
+  }
+  function groupByName(name) {
+    var els = document.querySelectorAll(".group");
+    for (var i = 0; i < els.length; i++) {
+      var n = els[i].querySelector(".group-name");
+      if (n && n.textContent === name) return els[i];
+    }
+    return null;
+  }
+  function rowNames(root) {
+    return Array.prototype.map.call(root.querySelectorAll(".device-name"), function (e) { return e.textContent; });
+  }
+  function rowByName(name) {
+    var rows = document.querySelectorAll(".device-row");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].querySelector(".device-name").textContent === name) return rows[i];
+    }
+    return null;
+  }
+
+  T("P3-01", "按分部、部门两级分组展示", function () {
+    seedFour();
+    go("manage");
+    eq(document.querySelectorAll(".group").length, 2, "应有 2 个分部");
+    var hq = groupByName("总部");
+    ok(!!hq, "应有总部");
+    eq(hq.querySelectorAll(".subgroup").length, 2, "总部下应有 2 个部门");
+    eq(hq.querySelectorAll(".device-row").length, 2);
+    ok(hq.querySelector(".group-count").textContent.indexOf("2 台") >= 0, "组标题应显示台数");
+    eq(document.querySelectorAll(".device-row").length, 4);
+  });
+
+  T("P3-02", "未填分部的设备归入未分类且排最后", function () {
+    seedFour();
+    L.ops.addDevice({ name: "散机E", dept: "行政部" });
+    go("manage");
+    var groups = document.querySelectorAll(".group");
+    eq(groups[groups.length - 1].querySelector(".group-name").textContent, "未分类分部");
+    ok(groups[groups.length - 1].querySelector(".device-name").textContent.indexOf("散机E") >= 0);
+  });
+
+  T("P3-03", "有分部无部门时出现未分类部门", function () {
+    reset();
+    L.ops.addDevice({ name: "临时机", division: "总部" });
+    go("manage");
+    var hq = groupByName("总部");
+    eq(hq.querySelector(".subgroup-name").textContent, "未分类部门");
+  });
+
+  T("P3-04", "分组折叠且状态被记住", function () {
+    seedFour();
+    go("manage");
+    var hq = groupByName("总部");
+    hq.querySelector(".group-head").click();
+    ok(groupByName("总部").classList.contains("collapsed"), "应折叠");
+    var keys = Object.keys(L.state.prefs.collapsed);
+    ok(keys.length > 0, "折叠状态应被记录");
+    go("home");
+    go("manage");
+    ok(groupByName("总部").classList.contains("collapsed"), "重新进入应保持折叠");
+  });
+
+  T("P3-05", "全部折叠与全部展开", function () {
+    seedFour();
+    go("manage");
+    clickAct("manage-expand");
+    eq(document.querySelectorAll(".group.collapsed").length, 2, "应全部折叠");
+    ok(document.querySelector('[data-act="manage-expand"]').textContent === "全部展开");
+    clickAct("manage-expand");
+    eq(document.querySelectorAll(".group.collapsed").length, 0, "应全部展开");
+  });
+
+  T("P3-06", "排序可按名称与最近更新切换", function () {
+    reset();
+    L.ops.addDevice({ name: "甲机", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "乙机", dept: "行政部", division: "总部" });
+    go("manage");
+    eq(rowNames(document.querySelector(".subgroup")), ["甲机", "乙机"], "默认按名称排序");
+    L.commit(function (s) {
+      s.devices.forEach(function (d) {
+        d.updatedAt = d.values.name === "甲机" ? "2026-01-01T00:00:00.000Z" : "2026-12-05T00:00:00.000Z";
+      });
+    });
+    L.refresh();
+    var sel = document.querySelector("[data-mg-sort]");
+    sel.value = "updated";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    eq(rowNames(document.querySelector(".subgroup"))[0], "乙机", "最近更新的应排前面");
+    eq(L.state.prefs.sort, "updated");
+  });
+
+  T("P3-07", "本页筛选保留分组并隐藏空组", function () {
+    seedFour();
+    go("manage");
+    var f = document.querySelector("[data-mg-filter]");
+    f.value = "打印机";
+    f.dispatchEvent(new Event("input", { bubbles: true }));
+    eq(document.querySelectorAll(".device-row").length, 2);
+    eq(document.querySelectorAll(".group").length, 2, "两个分部各有一个部门命中");
+    ok(document.querySelectorAll(".subgroup").length === 2);
+    f.value = "不存在的关键词";
+    f.dispatchEvent(new Event("input", { bubbles: true }));
+    ok(document.querySelector(".empty-title").textContent.indexOf("没有符合") >= 0);
+  });
+
+  T("P3-08", "点击设备行打开详情抽屉", function () {
+    seedFour();
+    go("manage");
+    rowByName("打印机A").click();
+    ok(document.querySelector(".drawer"), "应打开抽屉");
+    var text = document.querySelector(".drawer .kv").textContent;
+    ok(text.indexOf("设备名称") >= 0 && text.indexOf("使用人") >= 0, "应显示全部登记项");
+    ok(text.indexOf("张三") >= 0, "应显示具体值");
+    ok(document.querySelector(".drawer .meta-time").textContent.indexOf("创建") >= 0);
+    document.querySelector("[data-act='drawer-close']").click();
+    ok(!document.querySelector(".drawer"), "应能关闭");
+  });
+
+  T("P3-09", "编辑设备后列表与详情同步更新", function () {
+    seedFour();
+    go("manage");
+    rowByName("打印机A").click();
+    document.querySelector(".drawer [data-act='device-edit']").click();
+    ok(document.querySelector(".modal-mask"), "应弹出编辑框");
+    var userInput = document.querySelector(".modal [data-field='user']");
+    userInput.value = "钱七";
+    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector('[data-modal-action="save"]').click();
+    ok(!document.querySelector(".modal-mask"), "编辑框应关闭");
+    var d = L.state.devices.filter(function (x) { return x.values.name === "打印机A"; })[0];
+    eq(d.values.user, "钱七");
+    eq(L.core.readState(L.store).devices.filter(function (x) { return x.values.name === "打印机A"; })[0].values.user, "钱七");
+    ok(document.querySelector(".drawer").textContent.indexOf("钱七") >= 0, "抽屉应显示新值");
+  });
+
+  T("P3-10", "删除设备需确认，确认后移除", function () {
+    seedFour();
+    go("manage");
+    rowByName("打印机A").click();
+    document.querySelector(".drawer [data-act='device-delete']").click();
+    ok(document.querySelector(".modal-mask"), "应弹确认框");
+    ok(document.querySelector(".modal-body").textContent.indexOf("打印机A") >= 0, "确认框应指明设备");
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.devices.length, 3);
+    ok(!document.querySelector(".drawer"), "抽屉应关闭");
+    eq(document.querySelectorAll(".device-row").length, 3);
+    eq(L.core.readState(L.store).devices.length, 3);
+  });
+
+  T("P3-11", "取消删除不改变数据", function () {
+    seedFour();
+    go("manage");
+    document.querySelector(".device-row").click();
+    document.querySelector(".drawer [data-act='device-delete']").click();
+    document.querySelector('[data-modal-action="cancel"]').click();
+    eq(L.state.devices.length, 4);
+    eq(document.querySelectorAll(".device-row").length, 4);
+  });
+
+  T("P3-12", "删除后空的部门分组消失", function () {
+    reset();
+    L.ops.addDevice({ name: "唯一设备", dept: "行政部", division: "总部" });
+    go("manage");
+    document.querySelector(".device-row").click();
+    document.querySelector(".drawer [data-act='device-delete']").click();
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(document.querySelectorAll(".group").length, 0, "空的组应消失");
+    ok(document.querySelector(".empty-title"), "应显示空状态");
+  });
+
+  T("P3-13", "无设备时显示空状态并可去登记", function () {
+    reset();
+    go("manage");
+    ok(document.querySelector(".empty-title").textContent.indexOf("还没有设备") >= 0);
+    document.querySelector("[data-act='manage-add']").click();
+    fireHash();
+    eq(L.ui.route, "register");
+  });
+
+  /* ---------------- P4 首页总览 ---------------- */
+  function seedThree() {
+    reset();
+    L.ops.addDevice({ name: "A机", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "B机", dept: "技术部", division: "总部" });
+    L.ops.addDevice({ name: "C机", dept: "行政部", division: "分公司A" });
+    go("home");
+  }
+  function search(q) {
+    var input = document.getElementById("home-search");
+    ok(!!input, "首页应有搜索框");
+    input.value = q;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return input;
+  }
+  function statNums() {
+    return Array.prototype.map.call(document.querySelectorAll(".stat-num"), function (e) {
+      return e.textContent.replace(/\s/g, "");
+    });
+  }
+
+  T("P4-01", "统计口径与三张数字卡", function () {
+    seedThree();
+    var nums = statNums();
+    eq(nums.length, 3);
+    eq(nums[0], "3台");
+    eq(nums[1], "2个");
+    eq(nums[2], "3个");
+    eq(document.getElementById("sb-total").textContent, "共 3 台");
+  });
+
+  T("P4-02", "按设备名称搜索", function () {
+    seedThree();
+    search("B机");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    ok(document.querySelector("#home-results .device-name").textContent.indexOf("B机") >= 0);
+    ok(document.querySelector(".result-head").textContent.indexOf("1") >= 0);
+  });
+
+  T("P4-03", "按使用人、IP、部门、分部搜索", function () {
+    reset();
+    L.ops.addDevice({ name: "终端1", user: "孙悟空", ip: "172.16.8.9", dept: "运维部", division: "西区" });
+    go("home");
+    search("孙悟空");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    search("172.16.8.9");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    search("运维部");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    search("西区");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+  });
+
+  T("P4-04", "多关键词需同时包含", function () {
+    reset();
+    L.ops.addDevice({ name: "三楼打印机", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "三楼电脑", dept: "行政部", division: "总部" });
+    L.ops.addDevice({ name: "一楼打印机", dept: "行政部", division: "总部" });
+    go("home");
+    search("三楼 打印机");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    ok(document.querySelector("#home-results .device-name").textContent.indexOf("三楼打印机") >= 0);
+    search("  三楼   打印机  ");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1, "多余空格不应影响");
+  });
+
+  T("P4-05", "搜索不区分大小写", function () {
+    reset();
+    L.ops.addDevice({ name: "ThinkPad X1", dept: "技术部", division: "总部" });
+    go("home");
+    search("thinkpad");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+    search("X1");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+  });
+
+  T("P4-06", "命中文字高亮", function () {
+    seedThree();
+    search("B机");
+    var mark = document.querySelector("#home-results .device-name mark");
+    ok(!!mark, "命中词应包在 mark 中");
+    eq(mark.textContent.toLowerCase(), "b机");
+  });
+
+  T("P4-07", "搜索结果最多 50 条并提示", function () {
+    reset();
+    for (var i = 1; i <= 60; i++) {
+      L.ops.addDevice({ name: "测试打印机" + (i < 10 ? "0" + i : i), dept: "行政部", division: "总部" });
+    }
+    go("home");
+    search("测试打印机");
+    eq(document.querySelectorAll("#home-results .device-row").length, 50);
+    ok(document.querySelector(".pill").textContent.indexOf("50") >= 0, "应提示只显示前 50 条");
+    ok(document.querySelector(".result-head").textContent.indexOf("60") >= 0, "应显示总数 60");
+  });
+
+  T("P4-08", "无结果提示与清除搜索", function () {
+    seedThree();
+    search("根本不存在的东西");
+    ok(document.querySelector(".empty-title").textContent.indexOf("没有找到") >= 0);
+    document.querySelector("[data-act='home-clear']").click();
+    eq(L.ui.query, "");
+    ok(document.querySelector(".div-row"), "应恢复分部概览");
+    eq(document.querySelector("#home-search").value, "");
+  });
+
+  T("P4-09", "点击分部概览跳转到管理页并定位", function () {
+    seedThree();
+    var target = document.querySelector('.div-row[data-key="总部"]');
+    ok(!!target, "应有总部概览行");
+    target.click();
+    fireHash();
+    eq(L.ui.route, "manage");
+    var g = document.querySelector('.group[data-group="总部"]');
+    ok(!!g, "应定位到总部");
+    ok(!g.classList.contains("collapsed"), "目标分部应展开");
+  });
+
+  T("P4-10", "无设备时显示引导", function () {
+    reset();
+    go("home");
+    ok(document.querySelector(".empty-title").textContent.indexOf("还没有设备") >= 0);
+    ok(!document.getElementById("home-search"), "无设备时不显示搜索框");
+    document.querySelector("[data-act='home-add']").click();
+    fireHash();
+    eq(L.ui.route, "register");
+  });
+
+  T("P4-11", "Esc 清空并退出搜索", function () {
+    seedThree();
+    var input = search("B机");
+    input.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    eq(L.ui.query, "");
+    eq(input.value, "");
+    ok(document.querySelector(".div-row"), "应恢复分部概览");
+  });
+
+  T("P4-12", "斜杠快捷键聚焦搜索框", function () {
+    seedThree();
+    document.activeElement.blur();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
+    eq(document.activeElement.id, "home-search");
+  });
+
+  T("P4-13", "自定义登记项参与搜索", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    L.ops.addDevice({ name: "主机", [f.key]: "X1Carbon" });
+    go("home");
+    search("x1carbon");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1);
+  });
+
+  T("P4-14", "搜索词中的 HTML 不会被执行", function () {
+    reset();
+    L.ops.addDevice({ name: "<img src=x onerror=alert(1)>", dept: "行政部", division: "总部" });
+    go("home");
+    search("<img");
+    eq(document.querySelectorAll("#home-results img").length, 0, "不应生成 img 元素");
+    ok(document.querySelector("#home-results .device-name").textContent.indexOf("<img") >= 0, "应作为纯文本显示");
+  });
+
+  /* ---------------- P5 备份 / 恢复 / 清空 ---------------- */
+  T("P5-01", "设置页显示数据概况与备份入口", function () {
+    reset();
+    L.ops.addDevice({ name: "A" });
+    L.ops.addDevice({ name: "B" });
+    go("settings");
+    var body = document.querySelector(".card-body").parentNode.parentNode.textContent;
+    ok(body.indexOf("2") >= 0 && body.indexOf("台设备") >= 0, "应显示设备条数");
+    ok(body.indexOf("个登记项") >= 0, "应显示登记项个数");
+    ok(document.querySelector('[data-act="export-backup"]'), "应有导出按钮");
+    ok(document.querySelector('[data-act="import-backup"]'), "应有恢复按钮");
+    ok(document.querySelector('[data-act="clear-all"]'), "应有清空按钮");
+    ok(document.body.textContent.indexOf("请定期导出备份") >= 0, "应有风险说明");
+  });
+
+  T("P5-02", "备份数据结构完整", function () {
+    reset();
+    L.ops.addField({ label: "设备型号", type: "text" });
+    L.ops.addDevice({ name: "A", ip: "1.1.1.1" });
+    var b = L.core.buildBackup(L.state);
+    eq(b.app, "设备台账");
+    eq(b.version, 1);
+    ok(typeof b.exportedAt === "string" && b.exportedAt.length > 10);
+    eq(b.fields.length, 6);
+    eq(b.devices.length, 1);
+    eq(b.devices[0].values.name, "A");
+  });
+
+  T("P5-03", "备份文件名格式正确", function () {
+    var name = L.ops.backupFileName();
+    ok(/^设备台账备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(name), "文件名格式不符：" + name);
+  });
+
+  T("P5-04", "导出再导入数据完全一致", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    L.ops.addDevice({ name: "主机", user: "张三", ip: "10.1.1.1", dept: "行政部", division: "总部", [f.key]: "T480" });
+    L.ops.addDevice({ name: "打印机", dept: "行政部", division: "总部" });
+    var backup = L.core.buildBackup(L.state);
+    var before = JSON.stringify({ d: backup.devices, f: backup.fields });
+    L.resetAll();
+    eq(L.state.devices.length, 0);
+    var r = L.ops.importData(JSON.parse(JSON.stringify(backup)));
+    ok(r.ok, "导入应成功");
+    eq(r.devices, 2);
+    eq(JSON.stringify({ d: L.state.devices, f: L.state.fields }), before, "数据应完全一致");
+    eq(L.core.readState(L.store).devices.length, 2, "应已写入存储");
+  });
+
+  T("P5-05", "非法备份被拒绝且不改动数据", function () {
+    reset();
+    L.ops.addDevice({ name: "原设备" });
+    var cases = [
+      null,
+      { app: "别的应用", version: 1, fields: [], devices: [] },
+      { app: "设备台账", version: 1, fields: [], devices: [] },
+      { app: "设备台账", version: 1, fields: [{ key: "a", label: "A", type: "text" }], devices: "x" },
+      { app: "设备台账", version: 1, fields: [{ key: "a", label: "A", type: "text" }], devices: [{ id: 1, values: {} }] },
+      { app: "设备台账", version: 99, fields: [{ key: "a", label: "A", type: "text" }], devices: [] }
+    ];
+    cases.forEach(function (c, i) {
+      var r = L.ops.importData(c);
+      ok(!r.ok, "第 " + i + " 个非法备份应被拒绝");
+      eq(L.state.devices.length, 1, "数据不应被改动");
+      eq(L.state.devices[0].values.name, "原设备");
+    });
+  });
+
+  T("P5-06", "恢复前显示预览并可确认", function () {
+    reset();
+    L.ops.addDevice({ name: "A" });
+    L.ops.addDevice({ name: "B" });
+    var backup = L.core.buildBackup(L.state);
+    L.resetAll();
+    L.ops.previewImport(backup);
+    ok(document.querySelector(".modal-mask"), "应弹出预览");
+    var text = document.querySelector(".modal-body").textContent;
+    ok(text.indexOf("2") >= 0 && text.indexOf("台设备") >= 0, "应显示恢复条数");
+    ok(text.indexOf("完全替换") >= 0, "应提示会替换当前数据");
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.devices.length, 2);
+    ok(document.querySelector("#toast-root .toast").textContent.indexOf("已恢复") >= 0);
+  });
+
+  T("P5-07", "清空必须输入“清空”二字", function () {
+    reset();
+    L.ops.addDevice({ name: "A" });
+    L.ops.addDevice({ name: "B" });
+    go("settings");
+    document.querySelector('[data-act="clear-all"]').click();
+    ok(document.querySelector(".modal-mask"), "应弹出确认");
+    var input = document.querySelector("[data-confirm-input]");
+    input.value = "删除";
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.devices.length, 2, "输错不应清空");
+    ok(document.querySelector(".modal-mask"), "确认框应保留");
+    input.value = "清空";
+    document.querySelector('[data-modal-action="ok"]').click();
+    fireHash();
+    eq(L.state.devices.length, 0, "应已清空");
+    eq(L.state.fields.length, 5, "应恢复默认五项");
+    eq(L.ui.route, "home");
+    ok(document.querySelector(".empty-title").textContent.indexOf("还没有设备") >= 0);
+    eq(L.core.readState(L.store).devices.length, 0, "存储中也应清空");
+  });
+
+  T("P5-08", "清空会移除自定义登记项", function () {
+    reset();
+    L.ops.addField({ label: "设备型号", type: "text" });
+    L.ops.clearAll();
+    fireHash();
+    eq(L.state.fields.length, 5);
+    eq(L.state.fields.filter(function (f) { return f.builtin; }).length, 5);
+  });
+
+  T("P5-09", "恢复后首页与管理页同步更新", function () {
+    reset();
+    L.ops.addDevice({ name: "A", dept: "行政部", division: "总部" });
+    var backup = L.core.buildBackup(L.state);
+    reset();
+    L.ops.importData(backup);
+    go("home");
+    eq(statNums()[0], "1台");
+    ok(document.querySelector('.div-row[data-key="总部"]'), "分部概览应更新");
+    go("manage");
+    eq(document.querySelectorAll(".group").length, 1);
+  });
+
+  T("P5-10", "恢复未知字段值会被丢弃且默认项补齐", function () {
+    var obj = {
+      app: "设备台账", version: 1, exportedAt: new Date().toISOString(),
+      fields: [{ id: "x", key: "name", label: "设备名称", type: "text", required: true, order: 0, enabled: true, builtin: true, options: [] }],
+      devices: [{ id: "d1", values: { name: "设备", ghost: "残留" }, createdAt: null, updatedAt: null }]
+    };
+    reset();
+    var r = L.ops.importData(obj);
+    ok(r.ok);
+    eq(L.state.fields.length, 5, "缺失的默认项应补齐");
+    eq(L.state.devices[0].values.ghost, undefined, "未知字段应被丢弃");
+    eq(L.state.devices[0].values.name, "设备");
+  });
+
+  /* ---------------- P6 打磨与端到端 ---------------- */
+  T("P6-01", "回车可提交登记表单", function () {
+    reset();
+    go("register");
+    var input = document.querySelector('[data-field="name"]');
+    input.value = "回车保存的设备";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    eq(L.state.devices.length, 1);
+    eq(L.state.devices[0].values.name, "回车保存的设备");
+  });
+
+  T("P6-02", "停用部门时提示并归入未分类", function () {
+    reset();
+    L.ops.addDevice({ name: "A", dept: "行政部", division: "总部" });
+    go("settings");
+    var rows = document.querySelectorAll("[data-row-field]");
+    var row = null;
+    for (var i = 0; i < rows.length; i++) if (rows[i].textContent.indexOf("所属部门") >= 0) row = rows[i];
+    row.querySelector("[data-act='field-toggle']").click();
+    ok(document.querySelector(".modal-mask"), "应弹出提示");
+    ok(document.querySelector(".modal-body").textContent.indexOf("未分类") >= 0, "应提示分组变化");
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.fields.filter(function (f) { return f.key === "dept"; })[0].enabled, false);
+    go("manage");
+    ok(document.querySelector(".subgroup-name").textContent.indexOf("未分类部门") >= 0);
+  });
+
+  T("P6-03", "导出按钮触发下载且文件名正确", function () {
+    reset();
+    L.ops.addDevice({ name: "A" });
+    var captured = null;
+    var orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { captured = { download: this.download, href: String(this.href) }; };
+    try {
+      document.querySelector('[data-act="export-backup"]').click();
+    } finally {
+      HTMLAnchorElement.prototype.click = orig;
+    }
+    ok(!!captured, "应创建下载链接并点击");
+    ok(/^设备台账备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(captured.download), "文件名不符：" + captured.download);
+    ok(captured.href.indexOf("blob:") === 0, "应使用本地 blob 下载");
+  });
+
+  T("P6-04", "恢复按钮会打开文件选择", function () {
+    reset();
+    go("settings");
+    var input = document.getElementById("import-file");
+    var called = false;
+    var orig = input.click;
+    input.click = function () { called = true; };
+    try {
+      document.querySelector('[data-act="import-backup"]').click();
+    } finally {
+      input.click = orig;
+    }
+    ok(called, "应触发文件选择");
+  });
+
+  T("P6-05", "一千台设备下统计与搜索仍可用", function () {
+    reset();
+    window.__ledgerDebug.seed(1000);
+    eq(L.state.devices.length, 1000);
+    var t0 = performance.now();
+    go("manage");
+    var t1 = performance.now();
+    ok(document.querySelectorAll(".group").length === 3, "应分成 3 个分部");
+    var f = document.querySelector("[data-mg-filter]");
+    f.value = "设备1";
+    f.dispatchEvent(new Event("input", { bubbles: true }));
+    var t2 = performance.now();
+    ok(document.querySelectorAll(".device-row").length > 0, "筛选应有结果");
+    var renderMs = t1 - t0, searchMs = t2 - t1;
+    ok(renderMs < 2000, "1000 台渲染耗时过长：" + Math.round(renderMs) + "ms");
+    ok(searchMs < 2000, "1000 台筛选耗时过长：" + Math.round(searchMs) + "ms");
+    go("home");
+    eq(statNums()[0], "1000台");
+  });
+
+  T("P6-06", "页面在目标宽度下无横向滚动", function () {
+    reset();
+    L.ops.addDevice({ name: "很长的设备名称测试".repeat(3), dept: "行政部", division: "总部" });
+    go("manage");
+    var overflow = document.documentElement.scrollWidth - window.innerWidth;
+    ok(overflow <= 2, "出现横向滚动：" + overflow + "px（窗口宽 " + window.innerWidth + "）");
+  });
+
+  T("P6-07", "Esc 可关闭弹窗", function () {
+    reset();
+    L.openModal({ title: "随便", body: "<p>x</p>" });
+    ok(document.querySelector(".modal-mask"));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok(!document.querySelector(".modal-mask"), "Esc 应关闭弹窗");
+  });
+
+  T("P6-08", "侧栏显示最近保存时间", function () {
+    reset();
+    L.ops.addDevice({ name: "A" });
+    L.refresh();
+    var text = document.getElementById("sb-saved").textContent;
+    ok(/^\d{2}:\d{2}$/.test(text), "时间格式不符：" + text);
+  });
+
+  T("P6-09", "停用的字段不参与搜索", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    L.ops.addDevice({ name: "主机", [f.key]: "OnlyInModelX" });
+    go("home");
+    search("OnlyInModelX");
+    eq(document.querySelectorAll("#home-results .device-row").length, 1, "启用时应能搜到");
+    L.ops.toggleField(f.id);
+    go("home");
+    search("OnlyInModelX");
+    ok(document.querySelector(".empty-title"), "停用后不应搜到");
+  });
+
+  T("P1-13", "已创建的登记项类型不可修改", function () {
+    reset();
+    var f = L.ops.addField({ label: "设备型号", type: "text" }).field;
+    go("settings");
+    var row = document.querySelector('[data-row-field="' + f.id + '"]');
+    row.querySelector("[data-act='field-edit']").click();
+    var typeSel = document.querySelector(".modal [data-fm-type]");
+    ok(typeSel, "编辑弹窗应有类型字段");
+    ok(typeSel.disabled, "类型选择应被禁用");
+    ok(document.querySelector(".modal-body").textContent.indexOf("类型创建后不可修改") >= 0, "应有说明");
+    L.closeTopModal();
+  });
+
+  T("P2-15", "连续登记多台设备", function () {
+    reset();
+    go("register");
+    for (var i = 1; i <= 3; i++) {
+      setField("name", "连续设备" + i);
+      clickAct("register-save");
+      eq(document.querySelector('[data-field="name"]').value, "", "第 " + i + " 次保存后应清空");
+    }
+    eq(L.state.devices.length, 3);
+    eq(document.getElementById("sb-total").textContent, "共 3 台");
+  });
+
+  T("P2-16", "允许登记同名设备", function () {
+    reset();
+    var a = L.ops.addDevice({ name: "同名设备", ip: "10.0.0.1" });
+    var b = L.ops.addDevice({ name: "同名设备", ip: "10.0.0.2" });
+    ok(a.ok && b.ok, "同名设备应都能保存");
+    eq(L.state.devices.length, 2);
+    go("manage");
+    eq(document.querySelectorAll(".device-row").length, 2);
+  });
+
+  T("P5-11", "恢复预览点取消不改动数据", function () {
+    reset();
+    L.ops.addDevice({ name: "旧数据" });
+    var backup = L.core.buildBackup(L.state);
+    L.ops.addDevice({ name: "新数据" });
+    eq(L.state.devices.length, 2);
+    L.ops.previewImport(backup);
+    document.querySelector('[data-modal-action="cancel"]').click();
+    eq(L.state.devices.length, 2, "取消后数据不应变化");
+    eq(L.state.devices[1].values.name, "新数据");
+    eq(L.core.readState(L.store).devices.length, 2);
+  });
+
+  /* ---------------- 输出 ---------------- */
+  var failed = cases.filter(function (c) { return !c.ok; });
+  var report = {
+    phase: "P0",
+    total: cases.length,
+    passed: cases.length - failed.length,
+    failed: failed.length,
+    cases: cases,
+    errors: runtimeErrors
+  };
+  var json = JSON.stringify(report);
+  var bytes = new TextEncoder().encode(json);
+  var bin = "";
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  var pre = document.createElement("pre");
+  pre.id = "selftest-json";
+  pre.setAttribute("data-b64", btoa(bin));
+  pre.textContent = json;
+  document.body.appendChild(pre);
+  document.title = "SELFTEST " + report.passed + "/" + report.total;
+})();
