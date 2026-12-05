@@ -209,6 +209,9 @@ a{color:inherit;text-decoration:none}
 .device-name{font-weight:600;color:#111827;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .device-cell{font-size:13.5px;color:#4b5563;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .device-cell.empty{color:#c0c6d0}
+.ip-copy{cursor:pointer;border-bottom:1px dashed #c9d0dc;transition:color .12s,border-color .12s}
+.ip-copy:hover{color:var(--brand);border-bottom-color:var(--brand)}
+.ip-copy:active{opacity:.65}
 mark{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
 .row-actions{display:flex;gap:6px;opacity:0;transition:opacity .12s}
 .device-row:hover .row-actions,.device-row:focus-within .row-actions{opacity:1}
@@ -2060,6 +2063,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       var v = d.values || {};
       var cells = '<td class="idx">' + (i + 1) + "</td>" + fields.map(function (f) {
         var val = trimmed(v[f.key]);
+        if (f.key === "ip" && val) {
+          return '<td><span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(val) + '" title="点击复制 IP">' + escapeHtml(val) + "</span></td>";
+        }
         var cls = f.key === "name" ? ' class="cell-name"' : "";
         return "<td" + cls + ">" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</td>";
       }).join("");
@@ -2142,7 +2148,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var fields = enabledFields();
     var kv = fields.map(function (f) {
       var val = trimmed((d.values || {})[f.key]);
-      return "<dt>" + escapeHtml(f.label) + "</dt><dd>" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</dd>";
+      var body = val ? escapeHtml(val) : '<span class="muted">—</span>';
+      if (f.key === "ip" && val) {
+        body = '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(val) + '" title="点击复制 IP">' + escapeHtml(val) + "</span>";
+      }
+      return "<dt>" + escapeHtml(f.label) + "</dt><dd>" + body + "</dd>";
     }).join("");
     openDrawer(
       '<div class="drawer-head"><div class="drawer-title">' + escapeHtml((d.values || {}).name || "未命名") + "</div>" +
@@ -2230,6 +2240,35 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
   }
 
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error("copy failed"));
+      } catch (e) { reject(e); }
+    });
+  }
+  ACTION_HANDLERS["copy-ip"] = function (el) {
+    var ip = el.getAttribute("data-ip");
+    if (!ip) return;
+    copyText(ip).then(function () {
+      toast("已复制 IP：" + ip);
+    }).catch(function () {
+      toast("复制失败，请手动选中复制", "err");
+    });
+  };
+
   ACTION_HANDLERS["manage-add"] = function () { navigate("register"); };
   ACTION_HANDLERS["manage-expand"] = function () { toggleAllCollapse(); };
   ACTION_HANDLERS["manage-clear-filter"] = function () { ui.manageQuery = ""; renderManageList(); };
@@ -2274,7 +2313,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return '<div class="device-row" data-act="open-device" data-id="' + escapeHtml(d.id) + '">' +
       '<div class="device-name">' + renderHighlighted(v.name || "未命名", tokens) + "</div>" +
       '<div class="device-cell">' + (trimmed(v.user) ? renderHighlighted(v.user, tokens) : '<span class="muted">—</span>') + "</div>" +
-      '<div class="device-cell">' + (trimmed(v.ip) ? renderHighlighted(v.ip, tokens) : '<span class="muted">—</span>') + "</div>" +
+      '<div class="device-cell">' + (trimmed(v.ip) ? '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(trimmed(v.ip)) + '" title="点击复制 IP">' + renderHighlighted(v.ip, tokens) + "</span>" : '<span class="muted">—</span>') + "</div>" +
       '<div class="device-cell">' + (divDept ? renderHighlighted(divDept, tokens) : '<span class="muted">—</span>') + "</div>" +
       '<div class="row-actions"><span class="muted small">查看 →</span></div></div>';
   }

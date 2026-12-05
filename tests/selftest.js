@@ -516,6 +516,19 @@
     return null;
   }
   function titleText() { return document.getElementById("manage-title").textContent; }
+  function mockClipboard() {
+    var st = { value: null, original: navigator.clipboard };
+    try {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: function (t) { st.value = t; return Promise.resolve(); } }
+      });
+    } catch (e) {}
+    return st;
+  }
+  function restoreClipboard(st) {
+    try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: st.original }); } catch (e) {}
+  }
 
   T("P3-01", "左侧分组树与右侧表格联动", function () {
     seedFour();
@@ -767,6 +780,25 @@
     eq(L.ui.route, "manage");
   });
 
+  T("P3-20", "点击 IP 复制到剪贴板且不打开详情", function () {
+    reset();
+    L.ops.addDevice({ name: "终端", ip: "10.20.30.40" });
+    var st = mockClipboard();
+    try {
+      go("manage");
+      var ipEl = document.querySelector('.ip-copy[data-ip="10.20.30.40"]');
+      ok(!!ipEl, "表格中的 IP 应可点击复制");
+      ipEl.click();
+    } finally {
+      restoreClipboard(st);
+    }
+    eq(st.value, "10.20.30.40");
+    ok(!document.querySelector(".drawer"), "点击 IP 不应打开详情抽屉");
+    rowByName("终端").click();
+    ok(document.querySelector('.drawer .ip-copy[data-ip="10.20.30.40"]'), "详情抽屉中的 IP 也应可点击");
+    document.querySelector("[data-act='drawer-close']").click();
+  });
+
   /* ---------------- P4 首页总览 ---------------- */
   function seedThree() {
     reset();
@@ -928,6 +960,22 @@
     search("<img");
     eq(document.querySelectorAll("#home-results img").length, 0, "不应生成 img 元素");
     ok(document.querySelector("#home-results .device-name").textContent.indexOf("<img") >= 0, "应作为纯文本显示");
+  });
+
+  T("P4-16", "首页搜索结果中的 IP 也可点击复制", function () {
+    reset();
+    L.ops.addDevice({ name: "终端甲", ip: "10.1.2.3" });
+    go("home");
+    search("终端甲");
+    var st = mockClipboard();
+    try {
+      var el = document.querySelector('#home-results .ip-copy[data-ip="10.1.2.3"]');
+      ok(!!el, "搜索结果中的 IP 应可点击");
+      el.click();
+    } finally {
+      restoreClipboard(st);
+    }
+    eq(st.value, "10.1.2.3");
   });
 
   /* ---------------- P5 备份 / 恢复 / 清空 ---------------- */
