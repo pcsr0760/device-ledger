@@ -1,4 +1,4 @@
-/* 设备台账 · 测试执行器
+/* 设备登记管理系统 · 测试执行器
  * 用法：
  *   node tests/run-tests.mjs            # 用 Chrome 跑全部自检
  *   node tests/run-tests.mjs --browser=edge
@@ -99,7 +99,7 @@ const failed = cases.filter((c) => !c.ok);
 
 const label = `${path.basename(browser, ".exe")} 窗口${windowArg} ${phaseArg || "全部阶段"}`;
 console.log("");
-console.log(`设备台账 · 自检（${label}）  ${ms}ms`);
+console.log(`设备登记管理系统 · 自检（${label}）  ${ms}ms`);
 console.log("─".repeat(64));
 for (const c of cases) {
   console.log(`${c.ok ? "✓" : "✗"} ${c.id}  ${c.name}${c.ok ? "" : "\n      → " + c.detail}`);

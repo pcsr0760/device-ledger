@@ -1,4 +1,4 @@
-/* 设备台账 · 持久化测试
+/* 设备登记管理系统 · 持久化测试
  * 用同一个浏览器配置连续启动三次，验证「关闭浏览器再打开数据仍在」。
  * 用法：node tests/persist-test.mjs [--browser=edge]
  */
@@ -61,7 +61,7 @@ check("第三次启动：首页总数仍为 1 台", /共\s*1\s*台/.test(thirdDo
 try { rmSync(profile, { recursive: true, force: true }); } catch {}
 
 console.log("");
-console.log(`设备台账 · 持久化测试（${path.basename(browser, ".exe")}）`);
+console.log(`设备登记管理系统 · 持久化测试（${path.basename(browser, ".exe")}）`);
 console.log("─".repeat(64));
 for (const s of steps) console.log(`${s.ok ? "✓" : "✗"} ${s.name}${s.ok ? "" : "  → " + s.detail}`);
 console.log("─".repeat(64));

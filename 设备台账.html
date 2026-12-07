@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>设备台账</title>
+<title>设备登记管理系统</title>
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --line:#e4e8ef; --line-strong:#d3d9e3;
@@ -487,7 +487,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 <div id="app">
   <aside id="sidebar">
     <div class="brand">
-      <div class="brand-name">设备台账</div>
+      <div class="brand-name">设备登记管理系统</div>
       <div class="brand-sub" id="sb-total">共 0 台</div>
     </div>
     <nav id="nav">
@@ -535,7 +535,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 <input type="file" id="import-file" accept=".json,application/json" hidden>
 <div id="login-mask" class="login-mask" hidden>
   <div class="login-card">
-    <div class="login-brand">设备台账</div>
+    <div class="login-brand">设备登记管理系统</div>
     <div class="login-sub">请输入密码进入</div>
     <input id="login-pwd" class="input" type="password" autocomplete="current-password" placeholder="密码">
     <div class="login-err" id="login-err" hidden>密码不正确，请重试</div>
@@ -552,7 +552,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   /* =====================================================================
    * §0 常量与默认数据
    * ===================================================================== */
-  var APP_NAME = "设备台账";
+  var APP_NAME = "设备登记管理系统";
   var SCHEMA_VERSION = 1;
   var PREFIX = "deviceLedger.";
   var KEYS = {
@@ -897,7 +897,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function validateBackup(obj) {
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { ok: false, error: "文件内容不是有效的数据" };
-    if (obj.app !== APP_NAME) return { ok: false, error: "这不是设备台账的备份文件" };
+    if (obj.app !== APP_NAME && obj.app !== "设备台账") return { ok: false, error: "这不是设备登记管理系统的备份文件" };
     if (typeof obj.version !== "number" || obj.version > SCHEMA_VERSION) return { ok: false, error: "备份文件版本无法识别" };
     if (!Array.isArray(obj.fields) || !obj.fields.length) return { ok: false, error: "备份文件缺少登记项定义" };
     for (var i = 0; i < obj.fields.length; i++) {
@@ -3541,7 +3541,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
    * ===================================================================== */
   function backupFileName() {
     var d = new Date();
-    return "设备台账备份-" + d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) +
+    return "设备登记管理系统备份-" + d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) +
       "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json";
   }
   function storeSize() {

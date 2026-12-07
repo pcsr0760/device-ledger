@@ -1,4 +1,4 @@
-/* 设备台账 · 自检套件
+/* 设备登记管理系统 · 自检套件
  * 由 设备台账.html?selftest=1 加载。
  * 只使用 window.__ledger 暴露的接口与真实 DOM，不修改产品逻辑。
  */
@@ -1012,7 +1012,7 @@
     L.ops.addField({ label: "设备型号", type: "text" });
     L.ops.addDevice({ name: "A", ip: "1.1.1.1" });
     var b = L.core.buildBackup(L.state);
-    eq(b.app, "设备台账");
+    eq(b.app, "设备登记管理系统");
     eq(b.version, 1);
     ok(typeof b.exportedAt === "string" && b.exportedAt.length > 10);
     eq(b.fields.length, 6);
@@ -1022,7 +1022,7 @@
 
   T("P5-03", "备份文件名格式正确", function () {
     var name = L.ops.backupFileName();
-    ok(/^设备台账备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(name), "文件名格式不符：" + name);
+    ok(/^设备登记管理系统备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(name), "文件名格式不符：" + name);
   });
 
   T("P5-04", "导出再导入数据完全一致", function () {
@@ -1174,7 +1174,7 @@
       HTMLAnchorElement.prototype.click = orig;
     }
     ok(!!captured, "应创建下载链接并点击");
-    ok(/^设备台账备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(captured.download), "文件名不符：" + captured.download);
+    ok(/^设备登记管理系统备份-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(captured.download), "文件名不符：" + captured.download);
     ok(captured.href.indexOf("blob:") === 0, "应使用本地 blob 下载");
   });
 
