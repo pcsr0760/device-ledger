@@ -144,6 +144,11 @@ a{color:inherit;text-decoration:none}
 .ql-line span{color:#6b7280}
 .ql-line b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .qr-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.qr-preview{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.qr-preview-body{margin-top:8px;max-width:440px}
+.drawer-qr{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.drawer-qr-title{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:8px}
+.drawer-qr-actions{display:flex;gap:8px;margin-top:10px}
 @media print{
   #app,#sidebar,#storage-banner,#toast-root,#drawer-root{display:none!important}
   #modal-root{position:static}
@@ -1513,6 +1518,13 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ]
     });
   }
+  function sampleDevice() {
+    var vals = { name: "打印机", user: "张三", ip: "192.168.1.21", dept: "行政部", division: "总部" };
+    enabledFields().forEach(function (f) {
+      if (vals[f.key] === undefined) vals[f.key] = "示例值";
+    });
+    return { id: "d_sample01", values: vals };
+  }
   function qrSettingsHTML() {
     var fields = enabledFields();
     function boxes(kind, list) {
@@ -1527,7 +1539,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="qr-checks">' + boxes("label", state.prefs.qrLabel || []) + "</div></div>" +
       '<div class="qr-group"><div class="small"><b>二维码内容（扫码看到）</b> <span class="muted">编号始终包含，保证每台唯一</span></div>' +
       '<div class="qr-checks">' + boxes("content", state.prefs.qrContent || []) + "</div></div>" +
-      '<div class="small muted mt8">设备管理勾选设备后可批量打印标签；设备详情里可单独查看二维码。</div></div></div>';
+      '<div class="small muted mt8">设备管理勾选设备后可批量打印标签；设备详情里可单独查看二维码。</div>' +
+      '<div class="qr-preview"><div class="small"><b>标签预览</b></div>' +
+      '<div class="qr-preview-body">' + labelHTML(sampleDevice()) + "</div></div></div></div>";
   }
 
   function securityHTML() {
@@ -2893,9 +2907,13 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="drawer-head"><div class="drawer-title">' + escapeHtml((d.values || {}).name || "未命名") + "</div>" +
       '<button class="icon-btn" data-drawer-close aria-label="关闭">✕</button></div>' +
       '<div class="drawer-body"><dl class="kv">' + kv + "</dl>" +
+      '<div class="drawer-qr"><div class="drawer-qr-title">二维码标签</div>' + labelHTML(d) +
+      '<div class="drawer-qr-actions">' +
+      '<button class="btn btn-sm" data-act="device-qr" data-id="' + escapeHtml(d.id) + '">打印预览</button>' +
+      '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '">打印</button>' +
+      "</div></div>" +
       '<div class="meta-time">创建：' + fmtTime(d.createdAt) + "<br>更新：" + fmtTime(d.updatedAt) + "</div></div>" +
       '<div class="drawer-foot">' +
-      '<button class="btn" data-act="device-qr" data-id="' + escapeHtml(d.id) + '">二维码</button>' +
       '<button class="btn" data-act="device-edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
       '<button class="btn btn-danger-ghost" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button>' +
       '<span class="spacer"></span>' +
@@ -3016,6 +3034,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var d = deviceById(el.getAttribute("data-id"));
     if (d) openPrintPreview([d], "设备二维码");
   };
+  ACTION_HANDLERS["device-print"] = function (el) {
+    var d = deviceById(el.getAttribute("data-id"));
+    if (!d) return;
+    openPrintPreview([d], "设备二维码");
+    setTimeout(function () { try { window.print(); } catch (e) {} }, 200);
+  };
   ACTION_HANDLERS["qr-toggle"] = function (el) {
     var kind = el.getAttribute("data-kind");
     var key = el.getAttribute("data-key");
@@ -3025,7 +3049,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (el.checked && i < 0) arr.push(key);
     if (!el.checked && i >= 0) arr.splice(i, 1);
     var r = commit(function (s) { s.prefs[prop] = arr; });
-    if (r.ok) toast("已保存");
+    if (r.ok) { refresh(); toast("已保存"); }
   };
 
   function opBatchMove(ids, division, dept) {

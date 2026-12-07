@@ -1761,6 +1761,30 @@
     ok(document.querySelector(".modal-head h2").textContent.indexOf("2 张") >= 0);
   });
 
+  T("P6-17", "设备详情显示二维码与打印入口", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" });
+    go("manage");
+    rowByName("打印机").click();
+    ok(document.querySelector(".drawer .qr-label svg"), "详情应显示二维码标签");
+    ok(document.querySelector(".drawer [data-act='device-qr']"), "应有打印预览按钮");
+    ok(document.querySelector(".drawer [data-act='device-print']"), "应有打印按钮");
+    document.querySelector(".drawer [data-act='drawer-close']").click();
+  });
+
+  T("P6-18", "设置页显示标签格式预览并随勾选更新", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("settings");
+    var prev = document.querySelector(".qr-preview");
+    ok(prev && prev.querySelector(".qr-label svg"), "应有标签格式预览");
+    ok(prev.textContent.indexOf("192.168.1.21") >= 0, "预览应显示示例 IP");
+    var cb = document.querySelector('[data-act="qr-toggle"][data-kind="label"][data-key="ip"]');
+    cb.checked = false;
+    cb.dispatchEvent(new Event("change", { bubbles: true }));
+    ok(document.querySelector(".qr-preview").textContent.indexOf("192.168.1.21") < 0, "取消勾选后预览应去掉 IP");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
