@@ -1726,6 +1726,41 @@
     eq(document.querySelector("[data-mg-filter]").value, "打印机");
   });
 
+  T("P6-14", "每台设备二维码内容唯一", function () {
+    reset();
+    var a = L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" }).device;
+    var b = L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" }).device;
+    var pa = L.qr.payload(a), pb = L.qr.payload(b);
+    ok(pa !== pb, "两台设备二维码内容应不同");
+    ok(L.qr.svg(pa).indexOf("<svg") === 0, "应生成 SVG 二维码");
+  });
+
+  T("P6-15", "二维码字段可自定义", function () {
+    reset();
+    var d = L.ops.addDevice({ name: "打印机", ip: "10.1.1.1" }).device;
+    go("settings");
+    var cb = document.querySelector('[data-act="qr-toggle"][data-kind="content"][data-key="ip"]');
+    ok(cb && cb.checked, "IP 默认应被勾选");
+    cb.checked = false;
+    cb.dispatchEvent(new Event("change", { bubbles: true }));
+    ok(L.qr.payload(d).indexOf("10.1.1.1") < 0, "取消勾选后二维码不应包含 IP");
+    eq(L.state.prefs.qrContent.indexOf("ip"), -1);
+  });
+
+  T("P6-16", "批量打印标签预览", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    L.ops.addDevice({ name: "笔记本" });
+    go("manage");
+    var all = document.querySelector("[data-act='select-all']");
+    all.checked = true;
+    all.dispatchEvent(new Event("change", { bubbles: true }));
+    clickAct("batch-labels");
+    ok(document.querySelector(".modal-mask"), "应打开标签预览");
+    eq(document.querySelectorAll(".qr-label").length, 2);
+    ok(document.querySelector(".modal-head h2").textContent.indexOf("2 张") >= 0);
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
