@@ -1816,6 +1816,38 @@
     ok(sp.textContent.indexOf("：") >= 0, "小标签字段名应带冒号");
   });
 
+  T("P6-21", "标签尺寸与纸张大小标注", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("settings");
+    var sizes = Array.prototype.map.call(document.querySelectorAll(".qs-size"), function (e) { return e.textContent; });
+    ok(sizes.indexOf("80 × 80 mm") >= 0, "大标签应标注 80×80");
+    ok(sizes.indexOf("80 × 30 mm") >= 0, "小标签应标注 80×30");
+    var large = document.querySelector(".qr-preview .ql-large");
+    var lw = parseFloat(getComputedStyle(large).width);
+    var lh = parseFloat(getComputedStyle(large).height);
+    ok(lw > 290 && lw < 315, "大标签宽应约 80mm");
+    ok(lh > 290 && lh < 315, "大标签高应约 80mm");
+    document.querySelector('[data-act="qr-style"][data-style="small"]').click();
+    var small = document.querySelector(".qr-preview .ql-small");
+    var sw = parseFloat(getComputedStyle(small).width);
+    var sh = parseFloat(getComputedStyle(small).height);
+    ok(sw > 290 && sw < 315, "小标签宽应约 80mm");
+    ok(sh > 100 && sh < 125, "小标签高应约 30mm");
+  });
+
+  T("P6-22", "大标签标题可自定义", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("settings");
+    var input = document.querySelector("[data-qr-title]");
+    ok(input && input.value === "固定资产卡片");
+    input.value = "IT 资产卡";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    eq(L.state.prefs.qrTitle, "IT 资产卡");
+    ok(document.querySelector(".qr-preview .ql-title").textContent.indexOf("IT 资产卡") >= 0);
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

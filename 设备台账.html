@@ -139,15 +139,15 @@ a{color:inherit;text-decoration:none}
 .qr-check{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
 .qr-label{position:relative;overflow:hidden;break-inside:avoid;background:#fff;color:#111827}
 .qr-label svg{flex:0 0 auto}
-.ql-large{border:1.5px solid #333;border-radius:2px;font-size:11px}
+.ql-large{width:80mm;height:80mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border:1.5px solid #333;border-radius:2px;font-size:11px}
 .ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border-bottom:1.5px solid #333}
-.ql-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ql-table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1;height:100%}
 .ql-table td{border:1px solid #333;padding:3px 6px;vertical-align:middle;font-size:11px;line-height:1.4}
 .ql-table .ql-k{width:72px;white-space:nowrap;color:#333}
 .ql-table .ql-v{word-break:break-word;overflow-wrap:anywhere;font-weight:600}
 .ql-table .ql-qr{width:92px;text-align:center;padding:3px}
 .ql-table .ql-qr svg{width:80px;height:80px}
-.ql-small{display:flex;align-items:stretch;border:1.5px solid #333;border-radius:2px}
+.ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.5px solid #333;border-radius:2px}
 .ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1.5px solid #333}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -159,6 +159,11 @@ a{color:inherit;text-decoration:none}
 .qr-style{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12.5px;color:#4b5563;min-width:112px}
 .qr-style:hover{border-color:#c9d6ee}
 .qr-style.active{border-color:var(--brand);background:#f4f8ff;color:var(--brand);font-weight:600}
+.qr-style .qs-size{font-size:11px;font-weight:400;color:var(--muted)}
+.qr-style.active .qs-size{color:var(--brand)}
+.qr-title-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.qr-title-row .input{width:220px;height:32px}
+.ql-small .ql-line span{min-width:64px;display:inline-block}
 .qs-demo{width:56px;height:34px;border-radius:2px;border:1.5px solid #333;background:#fff;position:relative;overflow:hidden}
 .qs-large::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:#333}
 .qs-large::after{content:"";position:absolute;left:4px;top:11px;right:4px;height:18px;background:repeating-linear-gradient(#c9c9c9 0 1px,transparent 1px 5px)}
@@ -177,7 +182,7 @@ a{color:inherit;text-decoration:none}
   .modal{width:auto;max-height:none;box-shadow:none}
   .modal-head,.modal-foot{display:none}
   .modal-body{padding:0;overflow:visible}
-  .qr-sheet{grid-template-columns:repeat(3,1fr);gap:8mm}
+  .qr-sheet{grid-template-columns:repeat(2,80mm);justify-content:center;gap:6mm}
 }
 .type-name{font-weight:600;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .type-count{color:var(--brand);font-weight:600;white-space:nowrap}
@@ -632,7 +637,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "large"
+        qrStyle: "large",
+        qrTitle: "固定资产卡片"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
@@ -915,7 +921,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "large"
+        qrStyle: "large",
+        qrTitle: "固定资产卡片"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
@@ -974,7 +981,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       collapsed: {}, sort: "name", navOpen: true,
       qrLabel: ["name", "ip", "user", "dept", "division"],
       qrContent: ["name", "ip", "user", "dept", "division"],
-      qrStyle: "large"
+      qrStyle: "large",
+      qrTitle: "固定资产卡片"
     });
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
@@ -996,7 +1004,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       navOpen: prefs.navOpen !== false,
       qrLabel: Array.isArray(prefs.qrLabel) ? prefs.qrLabel : ["name", "ip", "user", "dept", "division"],
       qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"],
-      qrStyle: (prefs.qrStyle === "small" || prefs.qrStyle === "ticket") ? "small" : "large"
+      qrStyle: (prefs.qrStyle === "small" || prefs.qrStyle === "ticket") ? "small" : "large",
+      qrTitle: prefs.qrTitle || "固定资产卡片"
     };
     var presets = store.read(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
     s.presets = {
@@ -1546,8 +1555,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       rows = '<tr><td class="ql-k">编号：</td><td class="ql-v">' + escapeHtml(shortDeviceId(d)) +
         '</td><td class="ql-qr" rowspan="1">' + qr + "</td></tr>";
     }
-    return '<div class="qr-label ql-large"><div class="ql-title">固定资产卡片</div>' +
-      '<table class="ql-table"><tbody>' + rows + "</tbody></table></div>";
+    return '<div class="qr-label ql-large"><div class="ql-title">' +
+      escapeHtml(state.prefs.qrTitle || "固定资产卡片") +
+      '</div><table class="ql-table"><tbody>' + rows + "</tbody></table></div>";
   }
   function openPrintPreview(devices, title) {
     if (!devices.length) return;
@@ -1579,10 +1589,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     }
     return '<div class="card mt16"><div class="card-head"><div class="card-title">二维码标签</div></div>' +
       '<div class="card-body"><div class="qr-group"><div class="small"><b>标签样式</b></div>' +
-      '<div class="qr-styles">' + [["large", "大标签（资产卡）"], ["small", "小标签（贴纸）"]].map(function (s) {
+      '<div class="qr-styles">' + [["large", "大标签（资产卡）", "80 × 80 mm"], ["small", "小标签（贴纸）", "80 × 30 mm"]].map(function (s) {
         return '<button type="button" class="qr-style' + ((state.prefs.qrStyle === "small" ? "small" : "large") === s[0] ? " active" : "") +
-          '" data-act="qr-style" data-style="' + s[0] + '"><span class="qs-demo qs-' + s[0] + '"></span><span>' + s[1] + "</span></button>";
+          '" data-act="qr-style" data-style="' + s[0] + '"><span class="qs-demo qs-' + s[0] + '"></span><span>' + s[1] +
+          '</span><span class="qs-size">' + s[2] + "</span></button>";
       }).join("") + "</div></div>" +
+      '<div class="qr-title-row"><label class="small"><b>大标签标题</b></label>' +
+      '<input class="input" data-qr-title maxlength="20" value="' + escapeHtml(state.prefs.qrTitle || "固定资产卡片") + '">' +
+      '<span class="small muted">仅大标签显示</span></div>' +
       '<div class="qr-group"><div class="small"><b>标签上显示</b></div>' +
       '<div class="qr-checks">' + boxes("label", state.prefs.qrLabel || []) + "</div></div>" +
       '<div class="qr-group"><div class="small"><b>二维码内容（扫码看到）</b> <span class="muted">编号始终包含，保证每台唯一</span></div>' +
@@ -3187,6 +3201,16 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var act = t.getAttribute("data-act");
     if (t.getAttribute("data-mg-sort") !== null) setSort(t.value);
     if (act === "qr-toggle") { ACTION_HANDLERS["qr-toggle"](t); return; }
+    if (t.getAttribute("data-qr-title") !== null) {
+      var titleVal = trimmed(t.value) || "固定资产卡片";
+      var rt = commit(function (s) { s.prefs.qrTitle = titleVal; });
+      if (rt.ok) {
+        var pb = document.querySelector(".qr-preview-body");
+        if (pb) pb.innerHTML = labelHTML(sampleDevice());
+        toast("已保存");
+      }
+      return;
+    }
     if (t.getAttribute("data-mg-group") !== null) {
       ui.groupMode = t.value === "user" ? "user" : "org";
       ui.manageNode = "all";
