@@ -157,6 +157,7 @@ a{color:inherit;text-decoration:none}
 .ql-date{margin-top:2px;font-size:9px;color:#6b7280;letter-spacing:.2px;text-align:center;line-height:1.2}
 .ql-small .ql-date{font-size:8.5px}
 .qr-preview-style{margin-bottom:10px;font-size:12.5px;color:var(--muted)}
+.qr-size-switch{display:flex;gap:8px;margin-bottom:8px}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .ql-small .ql-line{display:flex;gap:4px;padding:4px 8px;border-bottom:1px solid #d1d5db;font-size:11px;line-height:1.35}
@@ -1605,29 +1606,47 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>' +
       "<tbody>" + rows + "</tbody></table></div>";
   }
-  function printLabels(devices, style) {
+  var previewDevices = [], previewStyle = "small";
+  function renderPreviewSheet(style) {
+    previewStyle = style === "large" ? "large" : "small";
     var sheet = document.querySelector("[data-qr-sheet]");
-    var note = document.querySelector(".qr-preview-style");
-    if (sheet) sheet.innerHTML = devices.map(function (d) { return labelHTML(d, style); }).join("");
-    if (note) {
-      note.innerHTML = "当前样式：<b>" + (style === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）") + "</b>";
-    }
+    if (!sheet) return;
+    sheet.innerHTML = previewDevices.map(function (d) { return labelHTML(d, previewStyle); }).join("");
+    var note = document.querySelector(".qr-preview-style b");
+    if (note) note.textContent = previewStyle === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-act='preview-size']"), function (b) {
+      b.classList.toggle("btn-primary", b.getAttribute("data-style") === previewStyle);
+    });
+  }
+  function printLabels(devices, style) {
+    previewDevices = devices.slice();
+    renderPreviewSheet(style);
     setTimeout(function () { try { window.print(); } catch (e) {} }, 120);
   }
-  function openPrintPreview(devices, title) {
+  function openPrintPreview(devices, style) {
     if (!devices.length) return;
-    var style = state.prefs.qrStyle === "large" ? "large" : "small";
+    previewDevices = devices.slice();
+    previewStyle = style === "large" ? "large" : (style === "small" ? "small" : (state.prefs.qrStyle === "large" ? "large" : "small"));
     openModal({
       title: "标签预览（" + devices.length + " 张）",
       wide: true,
-      body: '<div class="qr-preview-style">当前样式：<b>' +
-        (style === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）") + "</b></div>" +
+      body: '<div class="qr-size-switch">' +
+        '<button type="button" class="btn btn-sm' + (previewStyle === "large" ? " btn-primary" : "") +
+        '" data-act="preview-size" data-style="large">大标签 80×80</button>' +
+        '<button type="button" class="btn btn-sm' + (previewStyle === "small" ? " btn-primary" : "") +
+        '" data-act="preview-size" data-style="small">小标签 80×30</button></div>' +
+        '<div class="qr-preview-style">当前样式：<b>' +
+        (previewStyle === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）") + "</b></div>" +
         '<div class="qr-sheet" data-qr-sheet>' +
-        devices.map(function (d) { return labelHTML(d, style); }).join("") + "</div>",
+        devices.map(function (d) { return labelHTML(d, previewStyle); }).join("") + "</div>",
       actions: [
         { key: "close", label: "关闭" },
-        { key: "print-large", label: "打印大标签", onClick: function () { printLabels(devices, "large"); return false; } },
-        { key: "print-small", label: "打印小标签", kind: "primary", onClick: function () { printLabels(devices, "small"); return false; } }
+        {
+          key: "print", label: "打印", kind: "primary", onClick: function () {
+            printLabels(previewDevices, previewStyle);
+            return false;
+          }
+        }
       ]
     });
   }
@@ -3040,8 +3059,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="drawer-body"><dl class="kv">' + kv + "</dl>" +
       '<div class="drawer-qr"><div class="drawer-qr-title">二维码标签</div>' + labelHTML(d) +
       '<div class="drawer-qr-actions">' +
-      '<button class="btn btn-sm" data-act="device-qr" data-id="' + escapeHtml(d.id) + '">标签预览</button>' +
-      '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '">打印</button>' +
+      '<button class="btn btn-sm" data-act="device-print" data-id="' + escapeHtml(d.id) + '" data-style="large">打印大标签</button>' +
+      '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '" data-style="small">打印小标签</button>' +
       "</div></div>" +
       '<div class="meta-time">创建：' + fmtTime(d.createdAt) + "<br>更新：" + fmtTime(d.updatedAt) + "</div></div>" +
       '<div class="drawer-foot">' +
@@ -3168,8 +3187,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   ACTION_HANDLERS["device-print"] = function (el) {
     var d = deviceById(el.getAttribute("data-id"));
     if (!d) return;
-    openPrintPreview([d], "设备二维码");
-    setTimeout(function () { try { window.print(); } catch (e) {} }, 200);
+    openPrintPreview([d], el.getAttribute("data-style") || "small");
+  };
+  ACTION_HANDLERS["preview-size"] = function (el) {
+    renderPreviewSheet(el.getAttribute("data-style"));
   };
   ACTION_HANDLERS["qr-style"] = function (el) {
     var style = el.getAttribute("data-style") || "large";

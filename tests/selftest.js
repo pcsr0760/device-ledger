@@ -1758,14 +1758,16 @@
     ok(document.querySelector(".modal-head h2").textContent.indexOf("2 张") >= 0);
   });
 
-  T("P6-17", "设备详情显示二维码与打印入口", function () {
+  T("P6-17", "设备详情显示二维码与大小标签打印入口", function () {
     reset();
     L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" });
     go("manage");
     rowByName("打印机").click();
     ok(document.querySelector(".drawer .qr-label svg"), "详情应显示二维码标签");
-    ok(document.querySelector(".drawer [data-act='device-qr']"), "应有打印预览按钮");
-    ok(document.querySelector(".drawer [data-act='device-print']"), "应有打印按钮");
+    var btns = document.querySelectorAll(".drawer [data-act='device-print']");
+    eq(btns.length, 2, "应提供大/小标签两个入口");
+    eq(btns[0].getAttribute("data-style"), "large");
+    eq(btns[1].getAttribute("data-style"), "small");
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
@@ -1943,7 +1945,7 @@
     ok(!!document.querySelector(".qr-preview .ql-large .ql-date"), "大标签也应有日期");
   });
 
-  T("P6-30", "标签预览提供大/小标签打印选项", function () {
+  T("P6-30", "标签预览可切换大小标签并打印", function () {
     reset();
     L.ops.addDevice({ name: "打印机" });
     L.ops.addDevice({ name: "笔记本" });
@@ -1953,16 +1955,34 @@
     all.dispatchEvent(new Event("change", { bubbles: true }));
     clickAct("batch-labels");
     ok(document.querySelector(".modal-head h2").textContent.indexOf("标签预览") >= 0, "标题应为标签预览");
-    ok(document.querySelector('[data-modal-action="print-large"]'), "应有打印大标签按钮");
-    ok(document.querySelector('[data-modal-action="print-small"]'), "应有打印小标签按钮");
+    ok(document.querySelector(".qr-sheet .ql-small"), "默认应按小标签预览");
+    ok(document.querySelector('[data-act="preview-size"][data-style="large"]'), "应有大标签选项");
+    ok(document.querySelector('[data-act="preview-size"][data-style="small"]'), "应有小标签选项");
+    document.querySelector('[data-act="preview-size"][data-style="large"]').click();
+    ok(document.querySelector(".qr-sheet .ql-large"), "选大标签后预览应切换");
+    ok(document.querySelector(".qr-preview-style").textContent.indexOf("80 × 80") >= 0);
+    document.querySelector('[data-act="preview-size"][data-style="small"]').click();
+    ok(document.querySelector(".qr-sheet .ql-small"), "选小标签后预览应切换");
+    ok(document.querySelector(".qr-preview-style").textContent.indexOf("80 × 30") >= 0);
     var printed = 0, orig = window.print;
     window.print = function () { printed++; };
-    document.querySelector('[data-modal-action="print-large"]').click();
-    ok(document.querySelector(".qr-sheet .ql-large"), "选大标签后预览应切换为大标签");
-    document.querySelector('[data-modal-action="print-small"]').click();
-    ok(document.querySelector(".qr-sheet .ql-small"), "选小标签后预览应切换为小标签");
+    document.querySelector('[data-modal-action="print"]').click();
     window.print = orig;
     document.querySelector('[data-modal-action="close"]').click();
+  });
+
+  T("P6-31", "详情里选大小标签打开对应预览", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("manage");
+    rowByName("打印机").click();
+    var btns = document.querySelectorAll(".drawer [data-act='device-print']");
+    btns[0].click();
+    ok(document.querySelector(".qr-sheet .ql-large"), "点打印大标签应打开大标签预览");
+    document.querySelector('[data-act="preview-size"][data-style="small"]').click();
+    ok(document.querySelector(".qr-sheet .ql-small"), "切换后预览应变为小标签");
+    document.querySelector('[data-modal-action="close"]').click();
+    document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
   /* ---------------- 输出 ---------------- */
