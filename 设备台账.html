@@ -144,14 +144,12 @@ a{color:inherit;text-decoration:none}
 .ql-card{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border:1px solid #dbe3f0;border-radius:12px;padding:14px 12px 12px;background:linear-gradient(180deg,#f6f9ff,#fff)}
 .ql-card::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:linear-gradient(90deg,#2563eb,#7aa7ff)}
 .ql-card svg{width:120px;height:120px}
-.ql-card .ql-info{width:100%;gap:2px}
-.ql-card .ql-line{grid-template-columns:1fr;justify-content:center;text-align:center;column-gap:0;row-gap:1px}
-.ql-card .ql-line span{font-size:10px;opacity:.8}
+.ql-card .ql-info{width:100%;justify-content:center;column-gap:6px;row-gap:2px}
+.ql-card .ql-line span{font-size:10.5px;opacity:.85}
 .ql-card .ql-line b{font-size:11.5px}
 .ql-ticket{display:flex;gap:8px;align-items:center;border:1px solid #e5e9f0;border-left:4px solid var(--brand);border-radius:4px;padding:8px 10px}
 .ql-ticket svg{width:74px;height:74px}
-.ql-ticket .ql-info{font-size:10.5px;gap:2px}
-.ql-ticket .ql-line{grid-template-columns:3.6em minmax(0,1fr);column-gap:5px}
+.ql-ticket .ql-info{font-size:10.5px;column-gap:5px;row-gap:2px}
 .qr-styles{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
 .qr-style{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12.5px;color:#4b5563;min-width:104px}
 .qr-style:hover{border-color:#c9d6ee}
@@ -163,9 +161,9 @@ a{color:inherit;text-decoration:none}
 .qs-card::after{content:"";position:absolute;left:11px;bottom:5px;width:34px;height:8px;background:repeating-linear-gradient(#d7e0ee 0 2px,transparent 2px 4px)}
 .qs-ticket::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
 .qs-ticket::after{content:"";position:absolute;left:9px;top:7px;width:18px;height:18px;background:#9fb3d1;border-radius:2px}
-.ql-info{font-size:11px;line-height:1.45;min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.ql-line{display:grid;grid-template-columns:4.4em minmax(0,1fr);column-gap:6px;align-items:baseline}
-.ql-line span{color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ql-info{font-size:11px;line-height:1.45;min-width:0;flex:1;display:grid;grid-template-columns:max-content max-content;justify-content:center;align-items:baseline;column-gap:8px;row-gap:3px;text-align:left}
+.ql-line{display:contents}
+.ql-line span{color:#6b7280;white-space:normal;word-break:break-word}
 .ql-line b{font-weight:600;color:#111827;word-break:break-word;overflow-wrap:anywhere;line-height:1.35}
 .qr-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .qr-preview{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
@@ -1531,7 +1529,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var style = state.prefs.qrStyle || "classic";
     var info = labelFields().map(function (f) {
       var v = trimmed((d.values || {})[f.key]);
-      return v ? '<div class="ql-line"><span>' + escapeHtml(f.label) + "</span><b>" + escapeHtml(v) + "</b></div>" : "";
+      return v ? '<div class="ql-line"><span>' + escapeHtml(f.label) + "：</span><b>" + escapeHtml(v) + "</b></div>" : "";
     }).join("");
     return '<div class="qr-label ql-' + style + '">' + qrSvg(qrPayload(d)) + '<div class="ql-info">' + info + "</div></div>";
   }

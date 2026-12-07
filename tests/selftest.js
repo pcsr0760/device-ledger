@@ -1801,17 +1801,18 @@
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
-  T("P6-20", "标签字段自动对齐排版", function () {
+  T("P6-20", "标签标题带冒号、全称且居中", function () {
     reset();
     L.ops.addDevice({ name: "打印机", ip: "192.168.1.21" });
     go("settings");
-    var line = document.querySelector(".qr-preview .ql-line");
-    ok(!!line, "预览应有字段行");
-    eq(getComputedStyle(line).display, "grid", "字段行应为两列网格");
-    var cols = getComputedStyle(line).gridTemplateColumns.split(" ");
-    eq(cols.length, 2, "应为标签列和值列");
-    eq(getComputedStyle(line.querySelector("span")).whiteSpace, "nowrap", "标签列不换行");
-    eq(getComputedStyle(line.querySelector("b")).wordBreak, "break-word", "值列允许换行");
+    var info = document.querySelector(".qr-preview .ql-info");
+    ok(!!info, "预览应有字段区");
+    ok(info.textContent.indexOf("设备类型：") >= 0, "标题后应有中文冒号");
+    eq(getComputedStyle(info).display, "grid", "字段区应为对齐网格");
+    eq(getComputedStyle(info).justifyContent, "center", "整块内容应居中");
+    var cols = getComputedStyle(info).gridTemplateColumns.split(" ");
+    eq(cols.length, 2, "标签列与值列应两列对齐");
+    eq(getComputedStyle(info.querySelector("span")).whiteSpace, "normal", "标题应显示全称不截断");
   });
 
   /* ---------------- 输出 ---------------- */
