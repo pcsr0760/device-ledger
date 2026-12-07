@@ -1890,6 +1890,41 @@
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
+  T("P6-27", "大标签最多选 8 条信息", function () {
+    reset();
+    for (var i = 1; i <= 4; i++) L.ops.addField({ label: "字段" + i, type: "text" });
+    go("settings");
+    var extras = L.state.fields.filter(function (f) { return !f.builtin; }).map(function (f) { return f.key; });
+    function toggle(key) {
+      var el = document.querySelector('[data-act="qr-toggle"][data-kind="label"][data-key="' + key + '"]');
+      el.checked = true;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    ok(L.state.prefs.qrLabel.length <= 5);
+    toggle(extras[0]); toggle(extras[1]); toggle(extras[2]);
+    eq(L.state.prefs.qrLabel.length, 8);
+    toggle(extras[3]);
+    eq(L.state.prefs.qrLabel.length, 8, "第 9 条不应被选中");
+    ok(document.querySelector("#toast-root").textContent.indexOf("最多选择 8 条") >= 0, "应提示上限");
+  });
+
+  T("P6-28", "切换到小标签自动限制为 4 条", function () {
+    reset();
+    for (var i = 1; i <= 4; i++) L.ops.addField({ label: "字段" + i, type: "text" });
+    go("settings");
+    var extras = L.state.fields.filter(function (f) { return !f.builtin; }).map(function (f) { return f.key; });
+    extras.slice(0, 3).forEach(function (key) {
+      var el = document.querySelector('[data-act="qr-toggle"][data-kind="label"][data-key="' + key + '"]');
+      el.checked = true;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    eq(L.state.prefs.qrLabel.length, 8);
+    document.querySelector('[data-act="qr-style"][data-style="small"]').click();
+    eq(L.state.prefs.qrLabel.length, 4, "小标签应只保留 4 条");
+    ok(document.querySelector("#toast-root").textContent.indexOf("最多显示 4 条") >= 0);
+    eq(document.querySelectorAll(".qr-preview .ql-line").length, 4);
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

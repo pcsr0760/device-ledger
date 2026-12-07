@@ -139,20 +139,20 @@ a{color:inherit;text-decoration:none}
 .qr-check{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
 .qr-label{position:relative;overflow:hidden;break-inside:avoid;background:#fff;color:#111827;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .qr-label svg{flex:0 0 auto}
-.ql-large{border:1.4px solid #1f2937;border-radius:6px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.08);width:80mm;height:80mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;font-size:11px}
+.ql-large{border:1.6px solid #0f172a;border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(15,23,42,.10);width:80mm;height:80mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;font-size:11px}
 .ql-table .ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border:1px solid #333}
 .ql-table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1;height:100%}
 .ql-table col.c1{width:32%}
 .ql-table col.c3{width:26mm}
-.ql-table .ql-title{text-align:center;font-weight:700;font-size:15px;letter-spacing:4px;padding:8px 4px;border:1px solid #1f2937;background:#f3f4f6;color:#111827}
+.ql-table .ql-title{text-align:center;font-weight:700;font-size:15px;letter-spacing:4px;padding:8px 4px;border:1px solid #0f172a;background:linear-gradient(180deg,#eef2f7,#f8fafc);color:#0f172a;border-bottom:2px solid #0f172a}
 .ql-table td{border:1px solid #1f2937;padding:3px 7px;vertical-align:middle;font-size:11px;line-height:1.4}
 .ql-table .ql-k{width:72px;white-space:nowrap;color:#4b5563;background:#f8fafc;font-weight:500}
 .ql-table .ql-v{word-break:break-word;overflow-wrap:anywhere;font-weight:600;color:#111827}
-.ql-table .ql-qr{width:26mm;text-align:center;padding:2px;background:#fbfdff}
+.ql-table .ql-qr{width:26mm;text-align:center;padding:2px;background:linear-gradient(180deg,#f5f9ff,#fff)}
 .ql-table .ql-qr svg{width:84px;height:84px}
 .code-cell,.code-text{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:nowrap;color:#374151}
 .code-col{width:140px}
-.ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.4px solid #1f2937;border-radius:6px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+.ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.6px solid #0f172a;border-left:4px solid var(--brand);border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(15,23,42,.10)}
 .ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1px solid #1f2937;background:#f8fafc}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -176,7 +176,7 @@ a{color:inherit;text-decoration:none}
 .qs-small::after{content:"";position:absolute;right:4px;top:8px;width:24px;height:18px;background:repeating-linear-gradient(#c9c9c9 0 1px,transparent 1px 5px)}
 .qr-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .qr-preview{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
-.qr-preview-body{margin-top:8px;max-width:440px}
+.qr-preview-body{margin-top:8px;max-width:460px;padding:12px;background:#eef2f7;border-radius:12px;display:inline-block}
 .drawer-qr{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
 .drawer-qr-title{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:8px}
 .drawer-qr-actions{display:flex;gap:8px;margin-top:10px}
@@ -1557,9 +1557,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       return '<div class="qr-error">二维码生成失败</div>';
     }
   }
+  function qrMaxFields() { return (state.prefs.qrStyle === "small") ? 4 : 8; }
   function labelFields() {
     var keys = state.prefs.qrLabel || [];
-    return enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
+    var list = enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
+    return list.slice(0, qrMaxFields());
   }
   function labelHTML(d) {
     var style = state.prefs.qrStyle === "small" ? "small" : "large";
@@ -1632,7 +1634,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="qr-title-row"><label class="small"><b>大标签标题</b></label>' +
       '<input class="input" data-qr-title maxlength="20" value="' + escapeHtml(state.prefs.qrTitle || "固定资产卡片") + '">' +
       '<span class="small muted">仅大标签显示</span></div>' +
-      '<div class="qr-group"><div class="small"><b>标签上显示</b></div>' +
+      '<div class="qr-group"><div class="small"><b>标签上显示</b> <span class="muted">大标签最多 8 条，小标签最多 4 条</span></div>' +
       '<div class="qr-checks">' + boxes("label", state.prefs.qrLabel || []) + "</div></div>" +
       '<div class="qr-group"><div class="small"><b>二维码内容</b> <span class="muted">固定为设备编码，扫码即可唯一识别</span></div></div>' +
       '<div class="small muted mt8">设备管理勾选设备后可批量打印标签；设备详情里可单独查看二维码。</div>' +
@@ -3147,15 +3149,33 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     setTimeout(function () { try { window.print(); } catch (e) {} }, 200);
   };
   ACTION_HANDLERS["qr-style"] = function (el) {
-    var style = el.getAttribute("data-style") || "classic";
+    var style = el.getAttribute("data-style") || "large";
     var r = commit(function (s) { s.prefs.qrStyle = style; });
-    if (r.ok) { refresh(); toast("已保存"); }
+    if (!r.ok) return;
+    var max = style === "small" ? 4 : 8;
+    if ((state.prefs.qrLabel || []).length > max) {
+      var trimmed = state.prefs.qrLabel.slice(0, max);
+      commit(function (s) { s.prefs.qrLabel = trimmed; });
+      refresh();
+      toast((style === "small" ? "小标签" : "大标签") + "最多显示 " + max + " 条信息，已保留前 " + max + " 条", "err");
+      return;
+    }
+    refresh();
+    toast("已保存");
   };
   ACTION_HANDLERS["qr-toggle"] = function (el) {
     var kind = el.getAttribute("data-kind");
     var key = el.getAttribute("data-key");
     var prop = kind === "label" ? "qrLabel" : "qrContent";
     var arr = (state.prefs[prop] || []).slice();
+    if (el.checked && kind === "label") {
+      var max = qrMaxFields();
+      if (arr.length >= max) {
+        toast((max === 4 ? "小标签" : "大标签") + "最多选择 " + max + " 条信息", "err");
+        el.checked = false;
+        return;
+      }
+    }
     var i = arr.indexOf(key);
     if (el.checked && i < 0) arr.push(key);
     if (!el.checked && i >= 0) arr.splice(i, 1);
