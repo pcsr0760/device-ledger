@@ -1544,14 +1544,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   function shortDeviceId(d) { return String(d.id || "").replace(/^d_/, "").slice(0, 8); }
   function qrPayload(device) {
-    var keys = state.prefs.qrContent || [];
-    var lines = ["编码: " + (device.code || shortDeviceId(device))];
-    enabledFields().forEach(function (f) {
-      if (keys.indexOf(f.key) < 0) return;
-      var v = trimmed((device.values || {})[f.key]);
-      if (v) lines.push(f.label + ": " + v);
-    });
-    return lines.join("\n");
+    return (device && (device.code || shortDeviceId(device))) || "";
   }
   function qrSvg(text) {
     try {
@@ -1641,8 +1634,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<span class="small muted">仅大标签显示</span></div>' +
       '<div class="qr-group"><div class="small"><b>标签上显示</b></div>' +
       '<div class="qr-checks">' + boxes("label", state.prefs.qrLabel || []) + "</div></div>" +
-      '<div class="qr-group"><div class="small"><b>二维码内容（扫码看到）</b> <span class="muted">编号始终包含，保证每台唯一</span></div>' +
-      '<div class="qr-checks">' + boxes("content", state.prefs.qrContent || []) + "</div></div>" +
+      '<div class="qr-group"><div class="small"><b>二维码内容</b> <span class="muted">固定为设备编码，扫码即可唯一识别</span></div></div>' +
       '<div class="small muted mt8">设备管理勾选设备后可批量打印标签；设备详情里可单独查看二维码。</div>' +
       '<div class="qr-preview"><div class="small"><b>标签预览</b></div>' +
       '<div class="qr-preview-body">' + labelHTML(sampleDevice()) + "</div></div></div></div>";

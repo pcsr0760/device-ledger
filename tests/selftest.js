@@ -1735,16 +1735,13 @@
     ok(L.qr.svg(pa).indexOf("<svg") === 0, "应生成 SVG 二维码");
   });
 
-  T("P6-15", "二维码字段可自定义", function () {
+  T("P6-15", "二维码内容固定为设备编码", function () {
     reset();
     var d = L.ops.addDevice({ name: "打印机", ip: "10.1.1.1" }).device;
+    eq(L.qr.payload(d), d.code, "二维码内容应等于设备编码");
     go("settings");
-    var cb = document.querySelector('[data-act="qr-toggle"][data-kind="content"][data-key="ip"]');
-    ok(cb && cb.checked, "IP 默认应被勾选");
-    cb.checked = false;
-    cb.dispatchEvent(new Event("change", { bubbles: true }));
-    ok(L.qr.payload(d).indexOf("10.1.1.1") < 0, "取消勾选后二维码不应包含 IP");
-    eq(L.state.prefs.qrContent.indexOf("ip"), -1);
+    ok(!document.querySelector('[data-act="qr-toggle"][data-kind="content"]'), "不应再有二维码内容勾选项");
+    ok(document.querySelector(".card-body").textContent.indexOf("固定为设备编码") >= 0 || document.body.textContent.indexOf("固定为设备编码") >= 0);
   });
 
   T("P6-16", "批量打印标签预览", function () {
@@ -1867,6 +1864,7 @@
     ok(/^SB\d{12}$/.test(a.code), "编码应为前缀+8位日期+4位随机数：" + a.code);
     ok(a.code !== b.code, "两台设备编码不应重复");
     eq(a.code.slice(0, 2), "SB");
+    eq(L.qr.payload(a), a.code, "二维码内容应就是设备编码");
   });
 
   T("P6-25", "编码前缀可自定义", function () {
