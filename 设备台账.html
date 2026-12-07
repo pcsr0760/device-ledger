@@ -140,13 +140,16 @@ a{color:inherit;text-decoration:none}
 .qr-label{position:relative;overflow:hidden;break-inside:avoid;background:#fff;color:#111827}
 .qr-label svg{flex:0 0 auto}
 .ql-large{width:80mm;height:80mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border:1.5px solid #333;border-radius:2px;font-size:11px}
-.ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border-bottom:1.5px solid #333}
+.ql-table .ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border:1px solid #333}
 .ql-table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1;height:100%}
+.ql-table col.c1{width:32%}
+.ql-table col.c3{width:26mm}
+.ql-table .ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border:1px solid #333}
 .ql-table td{border:1px solid #333;padding:3px 6px;vertical-align:middle;font-size:11px;line-height:1.4}
 .ql-table .ql-k{width:72px;white-space:nowrap;color:#333}
 .ql-table .ql-v{word-break:break-word;overflow-wrap:anywhere;font-weight:600}
-.ql-table .ql-qr{width:92px;text-align:center;padding:3px}
-.ql-table .ql-qr svg{width:80px;height:80px}
+.ql-table .ql-qr{width:26mm;text-align:center;padding:2px}
+.ql-table .ql-qr svg{width:84px;height:84px}
 .ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.5px solid #333;border-radius:2px}
 .ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1.5px solid #333}
 .ql-small .ql-qr svg{width:84px;height:84px}
@@ -1546,18 +1549,25 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       }).join("");
       return '<div class="qr-label ql-small"><div class="ql-qr">' + qr + '</div><div class="ql-lines">' + lines + "</div></div>";
     }
-    var rows = list.map(function (f, i) {
-      return "<tr><td class=\"ql-k\">" + escapeHtml(f.label) + "：</td><td class=\"ql-v\">" +
-        escapeHtml(trimmed(d.values[f.key])) + "</td>" +
-        (i === 0 ? '<td class="ql-qr" rowspan="' + list.length + '">' + qr + "</td>" : "") + "</tr>";
-    }).join("");
-    if (!rows) {
-      rows = '<tr><td class="ql-k">编号：</td><td class="ql-v">' + escapeHtml(shortDeviceId(d)) +
+    var total = list.length;
+    var start = Math.max(0, total - 4);
+    var rows = '<tr><th class="ql-title" colspan="3">' +
+      escapeHtml(state.prefs.qrTitle || "固定资产卡片") + "</th></tr>";
+    if (!total) {
+      rows += '<tr><td class="ql-k">编号：</td><td class="ql-v">' + escapeHtml(shortDeviceId(d)) +
         '</td><td class="ql-qr" rowspan="1">' + qr + "</td></tr>";
+    } else {
+      list.forEach(function (f, i) {
+        var isStart = i === start;
+        var span = i < start ? ' colspan="2"' : "";
+        rows += "<tr><td class=\"ql-k\">" + escapeHtml(f.label) + "：</td><td class=\"ql-v\"" + span + ">" +
+          escapeHtml(trimmed(d.values[f.key])) + "</td>" +
+          (isStart ? '<td class="ql-qr" rowspan="' + (total - start) + '">' + qr + "</td>" : "") + "</tr>";
+      });
     }
-    return '<div class="qr-label ql-large"><div class="ql-title">' +
-      escapeHtml(state.prefs.qrTitle || "固定资产卡片") +
-      '</div><table class="ql-table"><tbody>' + rows + "</tbody></table></div>";
+    return '<div class="qr-label ql-large"><table class="ql-table">' +
+      '<colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>' +
+      "<tbody>" + rows + "</tbody></table></div>";
   }
   function openPrintPreview(devices, title) {
     if (!devices.length) return;

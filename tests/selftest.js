@@ -1848,6 +1848,18 @@
     ok(document.querySelector(".qr-preview .ql-title").textContent.indexOf("IT 资产卡") >= 0);
   });
 
+  T("P6-23", "大标签二维码只占下方区域", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" });
+    go("settings");
+    var rows = document.querySelectorAll(".qr-preview .ql-table tbody tr");
+    eq(rows.length, 6, "标题行 + 5 个字段行");
+    eq(rows[1].querySelector(".ql-v").getAttribute("colspan"), "2", "上方字段应通栏");
+    var qr = document.querySelector(".qr-preview .ql-qr");
+    eq(qr.getAttribute("rowspan"), "4", "二维码应跨最后 4 行");
+    eq(rows[2].querySelector(".ql-v").getAttribute("colspan"), null, "二维码起始行起值列不再通栏");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
