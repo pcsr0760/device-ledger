@@ -562,6 +562,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     prefs: PREFIX + "prefs",
     presets: PREFIX + "presets",
     auth: PREFIX + "auth",
+    guard: PREFIX + "authGuard",
     logs: PREFIX + "logs",
     meta: PREFIX + "meta"
   };
@@ -1077,17 +1078,56 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   var storageOK = probeLocalStorage();
   var backend = storageOK ? localStorage : memoryBackend();
   var store = createStore(backend);
-  function hashPwd(s) {
+  function legacyHash(s) {
     var h = 5381;
     s = String(s);
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
     return (h >>> 0).toString(16);
   }
-  function getPwdHash() {
-    var a = store.read(KEYS.auth, null);
-    return (a && a.hash) || hashPwd("admin");
+  function randSalt() {
+    var b = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+    else for (var i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+    return Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
   }
-  function setPwdHash(h) { store.write(KEYS.auth, { hash: h }); }
+  function mixPwd(salt, pwd, iter) {
+    var s = salt + ":" + String(pwd);
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    for (var i = 0; i < s.length; i++) {
+      h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0;
+      h2 = (((h2 << 5) + h2) ^ s.charCodeAt(i)) >>> 0;
+    }
+    for (var r = 0; r < iter; r++) {
+      h1 = Math.imul(h1 ^ (h1 >>> 13), 16777619) >>> 0;
+      h2 = (((h2 << 5) + h2) ^ (h1 + r)) >>> 0;
+      h1 = (h1 + h2) >>> 0;
+    }
+    return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
+  }
+  function getAuthRec() { return store.read(KEYS.auth, null); }
+  function verifyPwd(pwd) {
+    var a = getAuthRec();
+    if (!a) return String(pwd) === "admin";
+    if (a.v === 2 && a.salt) return mixPwd(a.salt, pwd, a.iter || 60000) === a.hash;
+    if (a.hash) return legacyHash(pwd) === a.hash;
+    return false;
+  }
+  function setPwd(pwd) {
+    var salt = randSalt(), iter = 60000;
+    store.write(KEYS.auth, { v: 2, salt: salt, iter: iter, hash: mixPwd(salt, pwd, iter) });
+  }
+  function pwdPolicyError(pwd) {
+    if (!pwd || pwd.length < 8) return "新密码至少 8 位";
+    if (!/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) return "新密码需同时包含字母和数字";
+    if (/^(admin|password|12345678|11111111)$/i.test(pwd)) return "新密码过于简单";
+    return "";
+  }
+  function getGuard() {
+    var g = store.read(KEYS.guard, null);
+    return (g && typeof g === "object") ? g : { fails: 0, until: 0 };
+  }
+  function saveGuard(g) { store.write(KEYS.guard, g); }
+  function clearGuard() { store.write(KEYS.guard, { fails: 0, until: 0 }); }
   var logList = store.read(KEYS.logs, []);
   function nowStamp() {
     var d = new Date();
@@ -1722,7 +1762,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function securityHTML() {
     return '<div class="card mt16"><div class="card-head"><div class="card-title">安全</div></div>' +
-      '<div class="card-body"><div class="small muted">进入应用需要输入密码；密码仅保存在本机浏览器，用于防止误入，不构成加密保护。</div>' +
+      '<div class="card-body"><div class="small muted">密码以随机盐 + 多轮散列保存；新密码至少 8 位且包含字母和数字；连续输错 5 次锁定 60 秒。密码仅用于防止误入，不构成数据加密。</div>' +
       '<div class="toolbar mt16"><button class="btn" data-act="pwd-change">修改密码</button>' +
       '<button class="btn btn-danger-ghost" data-act="pwd-reset">重置密码</button></div></div></div>';
   }
@@ -2238,10 +2278,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
             var oldPwd = inst.el.querySelector("[data-pwd-old]").value;
             var newPwd = inst.el.querySelector("[data-pwd-new]").value;
             var confirmPwd = inst.el.querySelector("[data-pwd-confirm]").value;
-            if (hashPwd(oldPwd) !== getPwdHash()) { toast("当前密码不正确", "err"); return false; }
-            if (!newPwd || newPwd.length < 4) { toast("新密码至少 4 位", "err"); return false; }
+            if (!verifyPwd(oldPwd)) { toast("当前密码不正确", "err"); return false; }
+            var pe = pwdPolicyError(newPwd);
+            if (pe) { toast(pe, "err"); return false; }
             if (newPwd !== confirmPwd) { toast("两次输入的新密码不一致", "err"); return false; }
-            setPwdHash(hashPwd(newPwd));
+            if (newPwd === oldPwd) { toast("新密码不能与当前密码相同", "err"); return false; }
+            setPwd(newPwd);
             addLog("修改密码", "密码已更新");
             close();
             toast("密码已修改");
@@ -2259,7 +2301,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       dangerText: "重置后请立即用新密码重新登录（如果记不住，可再次重置）。",
       okText: "重置",
       onOk: function () {
-        setPwdHash(hashPwd("admin"));
+        setPwd("admin");
         addLog("重置密码", "重置为初始密码");
         toast("已重置为初始密码 admin");
       }
@@ -3816,16 +3858,35 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var input = document.getElementById("login-pwd");
     var err = document.getElementById("login-err");
     var hint = document.getElementById("login-hint");
-    hint.hidden = getPwdHash() !== hashPwd("admin");
+    hint.hidden = !verifyPwd("admin");
     mask.hidden = false;
     input.focus();
     function submit() {
-      if (hashPwd(input.value) === getPwdHash()) {
+      var g = getGuard();
+      var now = Date.now();
+      if (g.until && now < g.until) {
+        err.textContent = "尝试次数过多，请 " + Math.ceil((g.until - now) / 1000) + " 秒后再试";
+        err.hidden = false;
+        return;
+      }
+      if (verifyPwd(input.value)) {
+        var a = getAuthRec();
+        if (a && a.v !== 2) setPwd(input.value);
+        clearGuard();
         mask.hidden = true;
         err.hidden = true;
         input.value = "";
         addLog("登录成功", "进入系统");
       } else {
+        g.fails = (g.fails || 0) + 1;
+        if (g.fails >= 5) {
+          g.until = now + 60000;
+          g.fails = 0;
+          err.textContent = "连续输错 5 次，已锁定 60 秒";
+        } else {
+          err.textContent = "密码不正确，请重试";
+        }
+        saveGuard(g);
         err.hidden = false;
         input.select();
         addLog("登录失败", "密码不正确");
@@ -3882,7 +3943,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     get storageOK() { return storageOK; },
     store: store,
     commit: commit,
-    auth: { hash: hashPwd, get: getPwdHash, set: setPwdHash },
+    auth: { verify: verifyPwd, get: getAuthRec, set: setPwd },
     qr: { payload: qrPayload, svg: qrSvg, label: labelHTML },
     ops: typeof OPS !== "undefined" ? OPS : {},
     render: render,

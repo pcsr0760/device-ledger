@@ -1560,21 +1560,45 @@
     ok(mask.hidden, "正确密码应进入");
   });
 
-  T("P6-11", "可修改密码", function () {
+  T("P6-11", "可修改密码并加盐存储", function () {
     go("settings");
     document.querySelector('[data-act="pwd-change"]').click();
     document.querySelector("[data-pwd-old]").value = "admin";
-    document.querySelector("[data-pwd-new]").value = "abc123";
-    document.querySelector("[data-pwd-confirm]").value = "abc123";
+    document.querySelector("[data-pwd-new]").value = "abc12345";
+    document.querySelector("[data-pwd-confirm]").value = "abc12345";
     document.querySelector('[data-modal-action="save"]').click();
-    eq(L.auth.get(), L.auth.hash("abc123"));
+    ok(L.auth.verify("abc12345"), "新密码应生效");
+    ok(!L.auth.verify("abc123"), "旧密码应失效");
+    var a = L.auth.get();
+    eq(a.v, 2);
+    eq(a.salt.length, 32, "应有随机盐");
+    ok(a.iter >= 60000, "应有足够迭代次数");
   });
 
   T("P6-12", "可重置密码为 admin", function () {
     go("settings");
     document.querySelector('[data-act="pwd-reset"]').click();
     document.querySelector('[data-modal-action="ok"]').click();
-    eq(L.auth.get(), L.auth.hash("admin"));
+    ok(L.auth.verify("admin"), "重置后 admin 应生效");
+  });
+
+  T("P6-35", "密码强度校验", function () {
+    reset();
+    go("settings");
+    document.querySelector('[data-act="pwd-change"]').click();
+    function fill(o, n) {
+      document.querySelector("[data-pwd-old]").value = o;
+      document.querySelector("[data-pwd-new]").value = n;
+      document.querySelector("[data-pwd-confirm]").value = n;
+      document.querySelector('[data-modal-action="save"]').click();
+    }
+    fill("admin", "abc123");
+    ok(document.querySelector("#toast-root").textContent.indexOf("至少 8 位") >= 0, "短密码应被拒绝");
+    ok(L.auth.verify("admin"), "拒绝后密码不应改变");
+    fill("admin", "abcdefgh");
+    ok(document.querySelector("#toast-root").textContent.indexOf("字母和数字") >= 0, "纯字母应被拒绝");
+    fill("admin", "abc12345");
+    ok(L.auth.verify("abc12345"), "强密码应生效");
   });
 
   T("P6-13", "日志记录操作并可清空", function () {
