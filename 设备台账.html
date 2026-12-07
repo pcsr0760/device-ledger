@@ -139,32 +139,31 @@ a{color:inherit;text-decoration:none}
 .qr-check{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
 .qr-label{position:relative;overflow:hidden;break-inside:avoid;background:#fff;color:#111827}
 .qr-label svg{flex:0 0 auto}
-.ql-classic{display:flex;gap:10px;align-items:center;border:1px solid #dbe3f0;border-radius:8px;padding:8px;box-shadow:0 2px 8px rgba(16,24,40,.05)}
-.ql-classic svg{width:100px;height:100px}
-.ql-card{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border:1px solid #dbe3f0;border-radius:12px;padding:14px 12px 12px;background:linear-gradient(180deg,#f6f9ff,#fff)}
-.ql-card::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:linear-gradient(90deg,#2563eb,#7aa7ff)}
-.ql-card svg{width:120px;height:120px}
-.ql-card .ql-info{width:100%;justify-content:center;column-gap:6px;row-gap:2px}
-.ql-card .ql-line span{font-size:10.5px;opacity:.85}
-.ql-card .ql-line b{font-size:11.5px}
-.ql-ticket{display:flex;gap:8px;align-items:center;border:1px solid #e5e9f0;border-left:4px solid var(--brand);border-radius:4px;padding:8px 10px}
-.ql-ticket svg{width:74px;height:74px}
-.ql-ticket .ql-info{font-size:10.5px;column-gap:5px;row-gap:2px}
+.ql-large{border:1.5px solid #333;border-radius:2px;font-size:11px}
+.ql-title{text-align:center;font-weight:700;font-size:14px;letter-spacing:3px;padding:6px 4px;border-bottom:1.5px solid #333}
+.ql-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ql-table td{border:1px solid #333;padding:3px 6px;vertical-align:middle;font-size:11px;line-height:1.4}
+.ql-table .ql-k{width:72px;white-space:nowrap;color:#333}
+.ql-table .ql-v{word-break:break-word;overflow-wrap:anywhere;font-weight:600}
+.ql-table .ql-qr{width:92px;text-align:center;padding:3px}
+.ql-table .ql-qr svg{width:80px;height:80px}
+.ql-small{display:flex;align-items:stretch;border:1.5px solid #333;border-radius:2px}
+.ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1.5px solid #333}
+.ql-small .ql-qr svg{width:84px;height:84px}
+.ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.ql-small .ql-line{display:flex;gap:4px;padding:4px 8px;border-bottom:1px solid #bbb;font-size:11px;line-height:1.35}
+.ql-small .ql-line:last-child{border-bottom:0}
+.ql-small .ql-line span{color:#333;white-space:nowrap}
+.ql-small .ql-line b{font-weight:600;word-break:break-word;overflow-wrap:anywhere}
 .qr-styles{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
-.qr-style{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12.5px;color:#4b5563;min-width:104px}
+.qr-style{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12.5px;color:#4b5563;min-width:112px}
 .qr-style:hover{border-color:#c9d6ee}
 .qr-style.active{border-color:var(--brand);background:#f4f8ff;color:var(--brand);font-weight:600}
-.qs-demo{width:56px;height:34px;border-radius:4px;border:1px solid #e3e9f2;background:#fff;position:relative;overflow:hidden}
-.qs-classic::before{content:"";position:absolute;left:6px;top:7px;width:18px;height:20px;background:#9fb3d1;border-radius:2px}
-.qs-classic::after{content:"";position:absolute;right:6px;top:9px;width:24px;height:16px;background:repeating-linear-gradient(#d7e0ee 0 3px,transparent 3px 6px)}
-.qs-card::before{content:"";position:absolute;left:17px;top:4px;width:22px;height:16px;background:#9fb3d1;border-radius:2px}
-.qs-card::after{content:"";position:absolute;left:11px;bottom:5px;width:34px;height:8px;background:repeating-linear-gradient(#d7e0ee 0 2px,transparent 2px 4px)}
-.qs-ticket::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
-.qs-ticket::after{content:"";position:absolute;left:9px;top:7px;width:18px;height:18px;background:#9fb3d1;border-radius:2px}
-.ql-info{font-size:11px;line-height:1.45;min-width:0;flex:1;display:grid;grid-template-columns:max-content max-content;justify-content:center;align-items:baseline;column-gap:8px;row-gap:3px;text-align:left}
-.ql-line{display:contents}
-.ql-line span{color:#6b7280;white-space:normal;word-break:break-word}
-.ql-line b{font-weight:600;color:#111827;word-break:break-word;overflow-wrap:anywhere;line-height:1.35}
+.qs-demo{width:56px;height:34px;border-radius:2px;border:1.5px solid #333;background:#fff;position:relative;overflow:hidden}
+.qs-large::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:#333}
+.qs-large::after{content:"";position:absolute;left:4px;top:11px;right:4px;height:18px;background:repeating-linear-gradient(#c9c9c9 0 1px,transparent 1px 5px)}
+.qs-small::before{content:"";position:absolute;left:5px;top:6px;width:20px;height:22px;background:#333}
+.qs-small::after{content:"";position:absolute;right:4px;top:8px;width:24px;height:18px;background:repeating-linear-gradient(#c9c9c9 0 1px,transparent 1px 5px)}
 .qr-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .qr-preview{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 .qr-preview-body{margin-top:8px;max-width:440px}
@@ -633,7 +632,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "classic"
+        qrStyle: "large"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
@@ -916,7 +915,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "classic"
+        qrStyle: "large"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
@@ -975,7 +974,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       collapsed: {}, sort: "name", navOpen: true,
       qrLabel: ["name", "ip", "user", "dept", "division"],
       qrContent: ["name", "ip", "user", "dept", "division"],
-      qrStyle: "classic"
+      qrStyle: "large"
     });
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
@@ -997,7 +996,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       navOpen: prefs.navOpen !== false,
       qrLabel: Array.isArray(prefs.qrLabel) ? prefs.qrLabel : ["name", "ip", "user", "dept", "division"],
       qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"],
-      qrStyle: prefs.qrStyle || "classic"
+      qrStyle: (prefs.qrStyle === "small" || prefs.qrStyle === "ticket") ? "small" : "large"
     };
     var presets = store.read(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
     s.presets = {
@@ -1526,12 +1525,29 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
   }
   function labelHTML(d) {
-    var style = state.prefs.qrStyle || "classic";
-    var info = labelFields().map(function (f) {
-      var v = trimmed((d.values || {})[f.key]);
-      return v ? '<div class="ql-line"><span>' + escapeHtml(f.label) + "：</span><b>" + escapeHtml(v) + "</b></div>" : "";
+    var style = state.prefs.qrStyle === "small" ? "small" : "large";
+    var list = labelFields().filter(function (f) {
+      return trimmed((d.values || {})[f.key]);
+    });
+    var qr = qrSvg(qrPayload(d));
+    if (style === "small") {
+      var lines = list.map(function (f) {
+        return '<div class="ql-line"><span>' + escapeHtml(f.label) + "：</span><b>" +
+          escapeHtml(trimmed(d.values[f.key])) + "</b></div>";
+      }).join("");
+      return '<div class="qr-label ql-small"><div class="ql-qr">' + qr + '</div><div class="ql-lines">' + lines + "</div></div>";
+    }
+    var rows = list.map(function (f, i) {
+      return "<tr><td class=\"ql-k\">" + escapeHtml(f.label) + "：</td><td class=\"ql-v\">" +
+        escapeHtml(trimmed(d.values[f.key])) + "</td>" +
+        (i === 0 ? '<td class="ql-qr" rowspan="' + list.length + '">' + qr + "</td>" : "") + "</tr>";
     }).join("");
-    return '<div class="qr-label ql-' + style + '">' + qrSvg(qrPayload(d)) + '<div class="ql-info">' + info + "</div></div>";
+    if (!rows) {
+      rows = '<tr><td class="ql-k">编号：</td><td class="ql-v">' + escapeHtml(shortDeviceId(d)) +
+        '</td><td class="ql-qr" rowspan="1">' + qr + "</td></tr>";
+    }
+    return '<div class="qr-label ql-large"><div class="ql-title">固定资产卡片</div>' +
+      '<table class="ql-table"><tbody>' + rows + "</tbody></table></div>";
   }
   function openPrintPreview(devices, title) {
     if (!devices.length) return;
@@ -1563,8 +1579,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     }
     return '<div class="card mt16"><div class="card-head"><div class="card-title">二维码标签</div></div>' +
       '<div class="card-body"><div class="qr-group"><div class="small"><b>标签样式</b></div>' +
-      '<div class="qr-styles">' + [["classic", "经典横版"], ["card", "卡片竖版"], ["ticket", "票据窄版"]].map(function (s) {
-        return '<button type="button" class="qr-style' + ((state.prefs.qrStyle || "classic") === s[0] ? " active" : "") +
+      '<div class="qr-styles">' + [["large", "大标签（资产卡）"], ["small", "小标签（贴纸）"]].map(function (s) {
+        return '<button type="button" class="qr-style' + ((state.prefs.qrStyle === "small" ? "small" : "large") === s[0] ? " active" : "") +
           '" data-act="qr-style" data-style="' + s[0] + '"><span class="qs-demo qs-' + s[0] + '"></span><span>' + s[1] + "</span></button>";
       }).join("") + "</div></div>" +
       '<div class="qr-group"><div class="small"><b>标签上显示</b></div>' +

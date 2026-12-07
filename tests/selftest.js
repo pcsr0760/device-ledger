@@ -1785,34 +1785,35 @@
     ok(document.querySelector(".qr-preview").textContent.indexOf("192.168.1.21") < 0, "取消勾选后预览应去掉 IP");
   });
 
-  T("P6-19", "标签样式三种可选并同步预览", function () {
+  T("P6-19", "标签支持大标签与小标签两种样式", function () {
     reset();
     L.ops.addDevice({ name: "打印机" });
     go("settings");
-    ok(document.querySelector(".qr-preview .ql-classic"), "默认应为经典样式");
-    document.querySelector('[data-act="qr-style"][data-style="card"]').click();
-    ok(document.querySelector(".qr-preview .ql-card"), "预览应切换为卡片样式");
-    eq(L.state.prefs.qrStyle, "card");
-    document.querySelector('[data-act="qr-style"][data-style="ticket"]').click();
-    ok(document.querySelector(".qr-preview .ql-ticket"), "预览应切换为票据样式");
+    ok(document.querySelector(".qr-preview .ql-large"), "默认应为大标签");
+    ok(document.querySelector(".qr-preview .ql-title").textContent.indexOf("固定资产卡片") >= 0);
+    document.querySelector('[data-act="qr-style"][data-style="small"]').click();
+    ok(document.querySelector(".qr-preview .ql-small"), "应切换为小标签");
+    eq(L.state.prefs.qrStyle, "small");
     go("manage");
     rowByName("打印机").click();
-    ok(document.querySelector(".drawer .ql-ticket"), "详情标签应使用所选样式");
+    ok(document.querySelector(".drawer .ql-small"), "详情标签应使用小标签");
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
-  T("P6-20", "标签标题带冒号、全称且居中", function () {
+  T("P6-20", "标签标题带冒号且排版整齐", function () {
     reset();
     L.ops.addDevice({ name: "打印机", ip: "192.168.1.21" });
     go("settings");
-    var info = document.querySelector(".qr-preview .ql-info");
-    ok(!!info, "预览应有字段区");
-    ok(info.textContent.indexOf("设备类型：") >= 0, "标题后应有中文冒号");
-    eq(getComputedStyle(info).display, "grid", "字段区应为对齐网格");
-    eq(getComputedStyle(info).justifyContent, "center", "整块内容应居中");
-    var cols = getComputedStyle(info).gridTemplateColumns.split(" ");
-    eq(cols.length, 2, "标签列与值列应两列对齐");
-    eq(getComputedStyle(info.querySelector("span")).whiteSpace, "normal", "标题应显示全称不截断");
+    var prev = document.querySelector(".qr-preview .ql-large");
+    ok(!!prev, "应有大标签预览");
+    ok(prev.querySelector(".ql-title").textContent.indexOf("固定资产卡片") >= 0);
+    var k = prev.querySelector(".ql-k");
+    ok(k.textContent.indexOf("设备类型：") >= 0, "字段名应带中文冒号");
+    ok(prev.querySelector(".ql-qr svg"), "大标签应含二维码");
+    eq(getComputedStyle(prev.querySelector(".ql-title")).textAlign, "center", "标题应居中");
+    document.querySelector('[data-act="qr-style"][data-style="small"]').click();
+    var sp = document.querySelector(".qr-preview .ql-small .ql-line span");
+    ok(sp.textContent.indexOf("：") >= 0, "小标签字段名应带冒号");
   });
 
   /* ---------------- 输出 ---------------- */
