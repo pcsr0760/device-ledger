@@ -1688,6 +1688,44 @@
     eq(L.state.devices.length, 2, "确认后应保存");
   });
 
+  T("P4-18", "首页卡片可点击查看对应信息", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", division: "总部", dept: "行政部" });
+    L.ops.addDevice({ name: "笔记本", division: "总部", dept: "技术部" });
+    go("home");
+    document.querySelector('[data-act="stat-divisions"]').click();
+    ok(document.querySelector(".modal-mask"), "分部卡应打开明细");
+    var rows = document.querySelectorAll(".pick-row");
+    eq(rows.length, 1);
+    ok(rows[0].textContent.indexOf("总部") >= 0);
+    rows[0].click();
+    fireHash();
+    eq(L.ui.route, "manage");
+    eq(L.ui.manageNode, "div:总部");
+    eq(document.querySelectorAll("#manage-table-area tr[data-device-id]").length, 2);
+  });
+
+  T("P4-19", "部门卡与设备类型卡可下钻", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", division: "总部", dept: "行政部" });
+    L.ops.addDevice({ name: "笔记本", division: "总部", dept: "技术部" });
+    go("home");
+    document.querySelector('[data-act="stat-depts"]').click();
+    var rows = document.querySelectorAll(".pick-row");
+    eq(rows.length, 2, "应列出两个部门");
+    rows[0].click();
+    fireHash();
+    eq(L.ui.manageNode.indexOf("dept:") === 0, true);
+    go("home");
+    var typeCard = document.querySelector('[data-act="type-card"][data-type="打印机"]');
+    ok(!!typeCard, "类型卡应可点击");
+    typeCard.click();
+    fireHash();
+    eq(L.ui.route, "manage");
+    eq(document.querySelectorAll("#manage-table-area tr[data-device-id]").length, 1);
+    eq(document.querySelector("[data-mg-filter]").value, "打印机");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

@@ -120,7 +120,22 @@ a{color:inherit;text-decoration:none}
 .type-block{margin-bottom:18px}
 .type-title{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.5px;margin:0 0 8px 2px}
 .type-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.type-card{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px}
+.type-card{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px;transition:transform .12s,box-shadow .12s,border-color .12s}
+.type-card.clickable{cursor:pointer}
+.type-card.clickable:hover{transform:translateY(-1px);border-color:#c9d6ee;box-shadow:0 8px 18px rgba(16,24,40,.1)}
+.stat.clickable{cursor:pointer;position:relative;padding-right:74px;transition:transform .12s,box-shadow .12s,border-color .12s}
+.stat.clickable:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(16,24,40,.12);border-color:#dbe3f0}
+.stat-ico{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;background:#f2f6fd;color:#7c93b8;display:flex;align-items:center;justify-content:center}
+.stat-ico svg{width:22px;height:22px}
+.stat.accent .stat-ico{background:#e8f0ff;color:var(--brand)}
+.stat-go{position:absolute;left:22px;bottom:12px;font-size:11.5px;color:var(--brand);opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s}
+.stat.clickable:hover .stat-go{opacity:1;transform:none}
+.pick-row{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+.pick-row:last-child{border-bottom:0}
+.pick-row:hover{background:#f7f9fd}
+.pick-name{font-weight:600;font-size:14px}
+.pick-meta{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.pick-go{color:var(--muted-2)}
 .type-name{font-weight:600;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .type-count{color:var(--brand);font-weight:600;white-space:nowrap}
 
@@ -1314,10 +1329,21 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   function viewHome() {
     var s = statsOf(state.devices, state.fields);
+    var icons = {
+      total: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+      div: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6l8-3 8 3v15"/><path d="M9 21v-6h6v6M4 21h16"/></svg>',
+      dept: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 20c0-2.5 1.4-4.3 3.4-4.6"/></svg>'
+    };
     var stats = '<div class="stats">' +
-      '<div class="card stat accent"><div class="stat-label">设备总数</div><div class="stat-num">' + s.total + "<small>台</small></div></div>" +
-      '<div class="card stat"><div class="stat-label">分部</div><div class="stat-num">' + s.divisions + "<small>个</small></div></div>" +
-      '<div class="card stat"><div class="stat-label">部门</div><div class="stat-num">' + s.depts + "<small>个</small></div></div>" +
+      '<div class="card stat accent clickable" data-act="stat-total" title="查看全部设备">' +
+      '<div class="stat-label">设备总数</div><div class="stat-num">' + s.total + "<small>台</small></div>" +
+      '<div class="stat-ico">' + icons.total + '</div><div class="stat-go">查看全部 →</div></div>' +
+      '<div class="card stat clickable" data-act="stat-divisions" title="查看分部明细">' +
+      '<div class="stat-label">分部</div><div class="stat-num">' + s.divisions + "<small>个</small></div>" +
+      '<div class="stat-ico">' + icons.div + '</div><div class="stat-go">查看明细 →</div></div>' +
+      '<div class="card stat clickable" data-act="stat-depts" title="查看部门明细">' +
+      '<div class="stat-label">部门</div><div class="stat-num">' + s.depts + "<small>个</small></div>" +
+      '<div class="stat-ico">' + icons.dept + '</div><div class="stat-go">查看明细 →</div></div>' +
       "</div>";
     if (!state.devices.length) {
       return stats + emptyView("还没有设备", "登记第一台设备后，这里会显示数量和分部概览。",
@@ -1343,7 +1369,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
     return '<div class="type-block"><div class="type-title">设备类型</div><div class="type-cards">' +
       keys.map(function (k) {
-        return '<div class="type-card"><span class="type-name">' + escapeHtml(k) + "</span>" +
+        var isNone = k === "未填写";
+        return '<div class="type-card' + (isNone ? "" : " clickable") + '"' +
+          (isNone ? "" : ' data-act="type-card" data-type="' + escapeHtml(k) + '" title="查看该类型设备"') +
+          '><span class="type-name">' + escapeHtml(k) + "</span>" +
           '<span class="type-count">' + counts[k] + " 台</span></div>";
       }).join("") + "</div></div>";
   }
@@ -3051,6 +3080,61 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
 
   ACTION_HANDLERS["home-add"] = function () { navigate("register"); };
+  ACTION_HANDLERS["stat-total"] = function () {
+    ui.manageQuery = "";
+    ui.manageNode = "all";
+    ui.groupMode = "org";
+    navigate("manage");
+  };
+  ACTION_HANDLERS["stat-divisions"] = function () { openDivisionSummary(); };
+  ACTION_HANDLERS["stat-depts"] = function () { openDeptSummary(); };
+  ACTION_HANDLERS["type-card"] = function (el) {
+    ui.manageQuery = el.getAttribute("data-type") || "";
+    ui.manageNode = "all";
+    ui.groupMode = "org";
+    navigate("manage");
+  };
+  ACTION_HANDLERS["goto-node"] = function (el) {
+    ui.manageNode = el.getAttribute("data-node");
+    ui.groupMode = "org";
+    closeTopModal();
+    if (ui.route !== "manage") location.hash = "#/manage";
+    else render();
+  };
+
+  function openDivisionSummary() {
+    var groups = groupDevices(state.devices, state.fields, state.prefs.sort);
+    var body = groups.map(function (g) {
+      return '<div class="pick-row" data-act="goto-node" data-node="div:' + escapeHtml(g.key) + '">' +
+        '<span class="pick-name">' + escapeHtml(g.name || "未分类分部") + "</span>" +
+        '<span class="pick-meta">' + g.count + " 台 · " + g.deptList.length + ' 个部门</span>' +
+        '<span class="pick-go">→</span></div>';
+    }).join("");
+    openModal({
+      title: "分部明细",
+      body: body || "<p>暂无数据</p>",
+      actions: [{ key: "close", label: "关闭" }]
+    });
+  }
+
+  function openDeptSummary() {
+    var groups = groupDevices(state.devices, state.fields, state.prefs.sort);
+    var body = "";
+    groups.forEach(function (g) {
+      g.deptList.forEach(function (sg) {
+        var node = "dept:" + encodeURIComponent(g.key + "||" + sg.key);
+        body += '<div class="pick-row" data-act="goto-node" data-node="' + escapeHtml(node) + '">' +
+          '<span class="pick-name">' + escapeHtml(g.name || "未分类分部") + " / " +
+          escapeHtml(sg.name || "未分类部门") + "</span>" +
+          '<span class="pick-meta">' + sg.count + ' 台</span><span class="pick-go">→</span></div>';
+      });
+    });
+    openModal({
+      title: "部门明细",
+      body: body || "<p>暂无数据</p>",
+      actions: [{ key: "close", label: "关闭" }]
+    });
+  }
   ACTION_HANDLERS["home-clear"] = function () { clearHomeSearch(); };
   ACTION_HANDLERS["goto-division"] = function (el) { gotoDivision(el.getAttribute("data-key")); };
 
