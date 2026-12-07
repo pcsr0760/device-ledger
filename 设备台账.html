@@ -3060,8 +3060,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="drawer-body"><dl class="kv">' + kv + "</dl>" +
       '<div class="drawer-qr"><div class="drawer-qr-title">二维码标签</div>' + labelHTML(d) +
       '<div class="drawer-qr-actions">' +
-      '<button class="btn btn-sm" data-act="device-print" data-id="' + escapeHtml(d.id) + '" data-style="large">打印大标签</button>' +
-      '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '" data-style="small">打印小标签</button>' +
+      '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '">打印标签</button>' +
       "</div></div>" +
       '<div class="meta-time">创建：' + fmtTime(d.createdAt) + "<br>更新：" + fmtTime(d.updatedAt) + "</div></div>" +
       '<div class="drawer-foot">' +
@@ -3188,7 +3187,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   ACTION_HANDLERS["device-print"] = function (el) {
     var d = deviceById(el.getAttribute("data-id"));
     if (!d) return;
-    openPrintPreview([d], el.getAttribute("data-style") || "small");
+    openPrintPreview([d], el.getAttribute("data-style") || null);
   };
   ACTION_HANDLERS["preview-size"] = function (el) {
     renderPreviewSheet(el.getAttribute("data-style"));
