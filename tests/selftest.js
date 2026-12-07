@@ -1801,6 +1801,19 @@
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
+  T("P6-20", "标签字段自动对齐排版", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", ip: "192.168.1.21" });
+    go("settings");
+    var line = document.querySelector(".qr-preview .ql-line");
+    ok(!!line, "预览应有字段行");
+    eq(getComputedStyle(line).display, "grid", "字段行应为两列网格");
+    var cols = getComputedStyle(line).gridTemplateColumns.split(" ");
+    eq(cols.length, 2, "应为标签列和值列");
+    eq(getComputedStyle(line.querySelector("span")).whiteSpace, "nowrap", "标签列不换行");
+    eq(getComputedStyle(line.querySelector("b")).wordBreak, "break-word", "值列允许换行");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
