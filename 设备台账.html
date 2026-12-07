@@ -2335,8 +2335,19 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var fields = enabledFields().filter(function (f) { return f.key !== "user"; });
     return '<div class="extra-row" data-extra-row><div class="extra-grid">' +
       fields.map(function (f) {
+        var useList = f.preset || f.key === "name" || f.key === "dept" || f.key === "division";
+        var listId = "xl-" + f.key;
+        var opts = useList ? comboOptions(f.key) : [];
         return '<label class="extra-field"><span>' + escapeHtml(f.label) + "</span>" +
-          '<input class="input" data-x="' + escapeHtml(f.key) + '" maxlength="' + maxLenOf(f) + '" placeholder="' + escapeHtml(f.label) + '"></label>';
+          '<input class="input" data-x="' + escapeHtml(f.key) + '" maxlength="' + maxLenOf(f) + '"' +
+          (useList ? ' list="' + listId + '"' : "") +
+          ' placeholder="' + escapeHtml(f.preset ? "选择或输入" : f.label) + '">' +
+          (useList && opts.length
+            ? '<datalist id="' + listId + '">' + opts.map(function (v) {
+                return '<option value="' + escapeHtml(v) + '">';
+              }).join("") + "</datalist>"
+            : "") +
+          "</label>";
       }).join("") +
       '<button type="button" class="icon-btn extra-del" data-act="remove-extra-row" title="移除这台设备">✕</button>' +
       "</div></div>";

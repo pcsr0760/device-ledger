@@ -1635,6 +1635,26 @@
     eq(document.querySelectorAll("#manage-table-area tr[data-device-id]").length, 2);
   });
 
+  T("P2-20", "多人多设备行支持预设与新增登记项", function () {
+    reset();
+    L.commit(function (s) { s.presets.dept = ["财务部"]; });
+    go("register");
+    clickAct("add-extra-row");
+    var row = document.querySelector("[data-extra-row]");
+    var dept = row.querySelector('[data-x="dept"]');
+    ok(!!dept.getAttribute("list"), "部门应有预设建议");
+    var dl = document.getElementById(dept.getAttribute("list"));
+    ok(dl && Array.prototype.some.call(dl.options, function (o) { return o.value === "财务部"; }), "部门预设应出现在建议中");
+    var nameInput = row.querySelector('[data-x="name"]');
+    var ndl = document.getElementById(nameInput.getAttribute("list"));
+    ok(ndl && Array.prototype.some.call(ndl.options, function (o) { return o.value === "台式机"; }), "设备类型预设应出现在建议中");
+    L.ops.addField({ label: "设备型号", type: "text" });
+    clickAct("add-extra-row");
+    var rows = document.querySelectorAll("[data-extra-row]");
+    eq(rows.length, 2);
+    ok(rows[1].textContent.indexOf("设备型号") >= 0, "新增登记项应出现在后续设备行");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
