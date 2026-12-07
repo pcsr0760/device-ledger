@@ -2099,6 +2099,22 @@
     ok(obj.app === "设备登记管理系统");
   });
 
+  T("P6-38", "移动端顶栏与抽屉菜单", function () {
+    if (window.innerWidth > 900) return "桌面宽度，跳过";
+    var bar = document.getElementById("mobile-bar");
+    ok(getComputedStyle(bar).display !== "none", "应显示移动顶栏");
+    var sb = document.getElementById("sidebar");
+    sb.style.transition = "none";
+    ok(sb.getBoundingClientRect().right <= 1, "侧栏默认应收起");
+    clickAct("toggle-nav");
+    ok(document.body.classList.contains("nav-open"), "点汉堡应打开侧栏");
+    ok(sb.getBoundingClientRect().left >= 0, "侧栏应滑出");
+    document.getElementById("nav-overlay").click();
+    ok(!document.body.classList.contains("nav-open"), "点遮罩应关闭侧栏");
+    sb.style.transition = "";
+    ok(document.documentElement.scrollWidth <= window.innerWidth + 1, "页面不应横向溢出");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
