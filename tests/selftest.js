@@ -1985,6 +1985,32 @@
     document.querySelector(".drawer [data-act='drawer-close']").click();
   });
 
+  T("P6-32", "批量标签预览不重叠", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    L.ops.addDevice({ name: "笔记本" });
+    L.ops.addDevice({ name: "服务器" });
+    go("manage");
+    var all = document.querySelector("[data-act='select-all']");
+    all.checked = true;
+    all.dispatchEvent(new Event("change", { bubbles: true }));
+    clickAct("batch-labels");
+    var labels = Array.prototype.slice.call(document.querySelectorAll(".qr-sheet .qr-label"));
+    eq(labels.length, 3);
+    for (var i = 0; i < labels.length; i++) {
+      for (var j = i + 1; j < labels.length; j++) {
+        var a = labels[i].getBoundingClientRect();
+        var b = labels[j].getBoundingClientRect();
+        var overlap = !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 ||
+          a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
+        ok(!overlap, "标签 " + (i + 1) + " 与 " + (j + 1) + " 不应重叠");
+      }
+    }
+    var sheet = document.querySelector(".qr-sheet");
+    ok(sheet.scrollWidth <= sheet.clientWidth + 2, "预览不应横向溢出");
+    document.querySelector('[data-modal-action="close"]').click();
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
