@@ -1946,7 +1946,7 @@
     ok(document.querySelector(".qr-preview .ql-small"), "默认应为小标签");
     var date = document.querySelector(".qr-preview .ql-date");
     ok(!!date, "二维码下应有日期");
-    ok(/^\d{4}年\d{1,2}月\d{1,2}日$/.test(date.textContent), "日期格式应为年月日：" + (date ? date.textContent : ""));
+    ok(/^\d{4}-\d{2}-\d{2}$/.test(date.textContent), "日期应为数字格式：" + (date ? date.textContent : ""));
     document.querySelector('[data-act="qr-style"][data-style="large"]').click();
     ok(!!document.querySelector(".qr-preview .ql-large .ql-date"), "大标签也应有日期");
   });

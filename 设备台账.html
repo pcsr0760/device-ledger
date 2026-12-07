@@ -1598,7 +1598,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function fmtDateCN(v) {
     var d = v ? new Date(v) : null;
     if (!d || isNaN(d.getTime())) return "";
-    return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
   }
   function labelHTML(d, styleOverride) {
     var style = styleOverride || (effPrefs().qrStyle === "large" ? "large" : "small");
