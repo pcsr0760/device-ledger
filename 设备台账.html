@@ -150,6 +150,8 @@ a{color:inherit;text-decoration:none}
 .ql-table .ql-v{word-break:break-word;overflow-wrap:anywhere;font-weight:600}
 .ql-table .ql-qr{width:26mm;text-align:center;padding:2px}
 .ql-table .ql-qr svg{width:84px;height:84px}
+.code-cell,.code-text{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:nowrap;color:#374151}
+.code-col{width:140px}
 .ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.5px solid #333;border-radius:2px}
 .ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1.5px solid #333}
 .ql-small .ql-qr svg{width:84px;height:84px}
@@ -576,6 +578,27 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return changed;
   }
 
+  function genCode(s, prefix) {
+    var d = new Date();
+    var ymd = String(d.getFullYear()) + p2(d.getMonth() + 1) + p2(d.getDate());
+    var pre = String(prefix || "SB").toUpperCase();
+    for (var i = 0; i < 100; i++) {
+      var code = pre + ymd + String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+      if (!s.devices.some(function (x) { return x.code === code; })) return code;
+    }
+    return pre + ymd + String(Date.now()).slice(-4);
+  }
+  function migrateCodes(s) {
+    var changed = false;
+    s.devices.forEach(function (d) {
+      if (!d.code) {
+        d.code = genCode(s, (s.prefs && s.prefs.codePrefix) || "SB");
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
   function defaultFields() {
     return [
       { id: "fd_type", key: "name", label: "设备类型", type: "text", required: true, order: 0, enabled: true, builtin: true, preset: true, options: [] },
@@ -641,7 +664,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
         qrStyle: "large",
-        qrTitle: "固定资产卡片"
+        qrTitle: "固定资产卡片",
+        codePrefix: "SB"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
@@ -735,6 +759,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       var d = list[i];
       var parts = [];
       for (var j = 0; j < enabled.length; j++) parts.push(String((d.values || {})[enabled[j].key] || ""));
+      parts.push(String(d.code || ""));
       var hay = parts.join("\u0001").toLowerCase();
       var all = true;
       for (var k = 0; k < tokens.length; k++) {
@@ -911,7 +936,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         userId: d.userId || null,
         values: values,
         createdAt: d.createdAt || nowISO(),
-        updatedAt: d.updatedAt || d.createdAt || nowISO()
+        updatedAt: d.updatedAt || d.createdAt || nowISO(),
+        code: d.code || null
       };
     });
     var st = {
@@ -925,13 +951,15 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
         qrStyle: "large",
-        qrTitle: "固定资产卡片"
+        qrTitle: "固定资产卡片",
+        codePrefix: "SB"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
     };
     migrateToTypePresets(st);
     migrateUsers(st);
+    migrateCodes(st);
     return st;
   }
 
@@ -985,7 +1013,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       qrLabel: ["name", "ip", "user", "dept", "division"],
       qrContent: ["name", "ip", "user", "dept", "division"],
       qrStyle: "large",
-      qrTitle: "固定资产卡片"
+      qrTitle: "固定资产卡片",
+      codePrefix: "SB"
     });
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
@@ -1008,7 +1037,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       qrLabel: Array.isArray(prefs.qrLabel) ? prefs.qrLabel : ["name", "ip", "user", "dept", "division"],
       qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"],
       qrStyle: (prefs.qrStyle === "small" || prefs.qrStyle === "ticket") ? "small" : "large",
-      qrTitle: prefs.qrTitle || "固定资产卡片"
+      qrTitle: prefs.qrTitle || "固定资产卡片",
+      codePrefix: prefs.codePrefix || "SB"
     };
     var presets = store.read(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
     s.presets = {
@@ -1026,6 +1056,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       store.write(KEYS.users, s.users);
       store.write(KEYS.devices, s.devices);
     }
+    if (migrateCodes(s)) store.write(KEYS.devices, s.devices);
     return s;
   }
 
@@ -1505,6 +1536,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       "<tbody>" + rows + "</tbody></table></div>" +
       '<div class="card card-pad mt16 small muted">「停用」只是让登记项在表单里不再显示，已有数据会保留，随时可以启用；「删除」会把该登记项和所有设备上的对应数据一起删掉。</div>' +
       presetsHTML() +
+      codeSettingsHTML() +
       qrSettingsHTML() +
       securityHTML() +
       dataInfoHTML();
@@ -1513,7 +1545,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function shortDeviceId(d) { return String(d.id || "").replace(/^d_/, "").slice(0, 8); }
   function qrPayload(device) {
     var keys = state.prefs.qrContent || [];
-    var lines = ["编号: " + shortDeviceId(device)];
+    var lines = ["编码: " + (device.code || shortDeviceId(device))];
     enabledFields().forEach(function (f) {
       if (keys.indexOf(f.key) < 0) return;
       var v = trimmed((device.values || {})[f.key]);
@@ -1616,6 +1648,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="qr-preview-body">' + labelHTML(sampleDevice()) + "</div></div></div></div>";
   }
 
+  function codeSettingsHTML() {
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">设备编码</div></div>' +
+      '<div class="card-body"><div class="qr-title-row"><label class="small"><b>编码前缀</b></label>' +
+      '<input class="input" data-code-prefix maxlength="8" value="' + escapeHtml(state.prefs.codePrefix || "SB") + '">' +
+      '<span class="small muted">规则：前缀 + 日期（YYYYMMDD）+ 4 位随机数，保存时自动生成且不重复</span></div></div></div>';
+  }
   function securityHTML() {
     return '<div class="card mt16"><div class="card-head"><div class="card-title">安全</div></div>' +
       '<div class="card-body"><div class="small muted">进入应用需要输入密码；密码仅保存在本机浏览器，用于防止误入，不构成加密保护。</div>' +
@@ -2539,6 +2577,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       list.forEach(function (vals) {
         var rec = { id: uid("d_"), userId: userId, values: {}, createdAt: nowISO(), updatedAt: nowISO() };
         fields.forEach(function (f) { rec.values[f.key] = trimmed(vals[f.key]); });
+        rec.code = genCode(s, s.prefs.codePrefix || "SB");
         s.devices.push(rec);
         recs.push(rec);
       });
@@ -2857,6 +2896,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var fields = enabledFields();
     var head = '<tr><th class="sel"><input type="checkbox" data-act="select-all" title="全选"></th><th class="idx">序号</th>' +
       fields.map(function (f) { return "<th>" + escapeHtml(f.label) + "</th>"; }).join("") +
+      '<th class="code-col">设备编码</th>' +
       '<th class="op-col">操作</th></tr>';
     var rows = list.map(function (d, i) {
       var v = d.values || {};
@@ -2870,7 +2910,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         }
         var cls = f.key === "name" ? ' class="cell-name"' : "";
         return "<td" + cls + ">" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</td>";
-      }).join("");
+      }).join("") +
+        '<td class="code-cell">' + escapeHtml(d.code || "—") + "</td>";
       var ops = '<td class="op-col">' +
         '<button class="btn btn-sm btn-ghost" data-act="device-edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
         '<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="device-delete" data-id="' + escapeHtml(d.id) + '">删除</button></td>';
@@ -2966,7 +3007,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var d = deviceById(id);
     if (!d) return;
     var fields = enabledFields();
-    var kv = fields.map(function (f) {
+    var kv = '<dt>设备编码</dt><dd><span class="code-text">' + escapeHtml(d.code || "—") + "</span></dd>" +
+      fields.map(function (f) {
       var val = trimmed((d.values || {})[f.key]);
       var body = val ? escapeHtml(val) : '<span class="muted">—</span>';
       if (f.key === "ip" && val) {
@@ -3211,6 +3253,17 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var act = t.getAttribute("data-act");
     if (t.getAttribute("data-mg-sort") !== null) setSort(t.value);
     if (act === "qr-toggle") { ACTION_HANDLERS["qr-toggle"](t); return; }
+    if (t.getAttribute("data-code-prefix") !== null) {
+      var pv = trimmed(t.value).toUpperCase();
+      if (!/^[A-Z0-9]{1,8}$/.test(pv)) {
+        toast("前缀只能为 1-8 位字母或数字", "err");
+        t.value = state.prefs.codePrefix || "SB";
+        return;
+      }
+      var rc = commit(function (s) { s.prefs.codePrefix = pv; });
+      if (rc.ok) { t.value = pv; toast("已保存"); }
+      return;
+    }
     if (t.getAttribute("data-qr-title") !== null) {
       var titleVal = trimmed(t.value) || "固定资产卡片";
       var rt = commit(function (s) { s.prefs.qrTitle = titleVal; });
@@ -3630,6 +3683,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         updatedAt: now
       });
     });
+    migrateCodes(state);
+    migrateUsers(state);
     state.meta.lastSavedAt = now;
     var banner = document.getElementById("storage-banner");
     banner.className = "demo";

@@ -1860,6 +1860,38 @@
     eq(rows[2].querySelector(".ql-v").getAttribute("colspan"), null, "二维码起始行起值列不再通栏");
   });
 
+  T("P6-24", "设备编码格式与唯一性", function () {
+    reset();
+    var a = L.ops.addDevice({ name: "打印机" }).device;
+    var b = L.ops.addDevice({ name: "打印机" }).device;
+    ok(/^SB\d{12}$/.test(a.code), "编码应为前缀+8位日期+4位随机数：" + a.code);
+    ok(a.code !== b.code, "两台设备编码不应重复");
+    eq(a.code.slice(0, 2), "SB");
+  });
+
+  T("P6-25", "编码前缀可自定义", function () {
+    reset();
+    go("settings");
+    var input = document.querySelector("[data-code-prefix]");
+    ok(input && input.value === "SB");
+    input.value = "it";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    eq(L.state.prefs.codePrefix, "IT");
+    var d = L.ops.addDevice({ name: "笔记本" }).device;
+    ok(d.code.indexOf("IT") === 0, "新设备应使用新前缀");
+  });
+
+  T("P6-26", "编码在表格、详情与二维码中显示", function () {
+    reset();
+    var d = L.ops.addDevice({ name: "打印机" }).device;
+    go("manage");
+    eq(document.querySelector(".code-cell").textContent, d.code);
+    rowByName("打印机").click();
+    eq(document.querySelector(".drawer .code-text").textContent, d.code);
+    ok(L.qr.payload(d).indexOf(d.code) >= 0, "二维码内容应包含编码");
+    document.querySelector(".drawer [data-act='drawer-close']").click();
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
