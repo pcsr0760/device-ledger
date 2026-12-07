@@ -1590,6 +1590,51 @@
     ok(document.querySelector(".empty-title"), "清空后应显示空状态");
   });
 
+  T("P2-18", "同一使用人可一次录入多台设备", function () {
+    reset();
+    go("register");
+    setField("user", "张三");
+    setField("name", "打印机");
+    setField("ip", "192.168.1.10, 192.168.1.11");
+    clickAct("add-extra-row");
+    var row = document.querySelector("[data-extra-row]");
+    row.querySelector('[data-x="name"]').value = "笔记本";
+    row.querySelector('[data-x="ip"]').value = "10.0.0.5\n10.0.0.6";
+    clickAct("register-save");
+    eq(L.state.devices.length, 2);
+    var u = L.state.users.filter(function (x) { return x.name === "张三"; })[0];
+    ok(!!u, "应创建使用人档案");
+    eq(L.state.devices[0].userId, u.id);
+    eq(L.state.devices[1].userId, u.id);
+    eq(L.state.devices[1].values.name, "笔记本");
+  });
+
+  T("P2-19", "一台设备可填多个 IP 并显示数量", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", ip: "10.0.0.1, 10.0.0.2" });
+    go("manage");
+    var cell = document.querySelector("#manage-table-area .ip-copy");
+    ok(cell.textContent.indexOf("10.0.0.1") >= 0);
+    ok(cell.textContent.indexOf("+1") >= 0, "应提示还有 1 个 IP");
+    eq(cell.getAttribute("data-ip"), "10.0.0.1, 10.0.0.2");
+  });
+
+  T("P3-22", "设备管理可按使用人分组", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", user: "张三" });
+    L.ops.addDevice({ name: "笔记本", user: "张三" });
+    L.ops.addDevice({ name: "服务器", user: "李四" });
+    go("manage");
+    var sel = document.querySelector("[data-mg-group]");
+    sel.value = "user";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#nav-manage-sub .gt-row"));
+    var z = rows.filter(function (r) { return r.querySelector(".gt-label").textContent === "张三"; })[0];
+    ok(!!z, "树中应出现使用人张三");
+    z.click();
+    eq(document.querySelectorAll("#manage-table-area tr[data-device-id]").length, 2);
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

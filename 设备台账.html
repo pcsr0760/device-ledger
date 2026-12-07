@@ -266,6 +266,12 @@ mark{background:#fff2a8;color:inherit;border-radius:3px;padding:0 1px}
 .reg-grid .field-full .input{height:38px;font-size:14.5px}
 .reg-foot{position:sticky;bottom:-1px;display:flex;align-items:center;gap:10px;background:#fff;margin:18px 0 0;padding:10px 22px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;z-index:6;box-shadow:0 -8px 16px -12px rgba(16,24,40,.18)}
 .reg-dirty{font-size:12px;color:var(--muted)}
+.extra-row{margin-bottom:10px}
+.extra-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.extra-field span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.extra-field .input{height:34px}
+.extra-del{margin-bottom:3px}
+@media (max-width:900px){.extra-grid{grid-template-columns:1fr}}
 @media (max-width:900px){.reg-grid{grid-template-columns:1fr}.reg-grid .field-full{grid-column:auto}.reg-grid .form-row{grid-template-columns:1fr}}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .field label,.field .label{display:block;font-size:13.5px;font-weight:600;color:#374151;margin-bottom:6px}
@@ -473,6 +479,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   var KEYS = {
     fields: PREFIX + "fields",
     devices: PREFIX + "devices",
+    users: PREFIX + "users",
     prefs: PREFIX + "prefs",
     presets: PREFIX + "presets",
     auth: PREFIX + "auth",
@@ -484,6 +491,23 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   var TYPES = ["text", "textarea", "number", "date", "select"];
   var TYPE_NAME = { text: "文本", textarea: "多行文本", number: "数字", date: "日期", select: "下拉单选" };
   var PAGE_TITLES = { home: "首页总览", register: "设备登记", manage: "设备管理", logs: "日志信息", settings: "数据与设置" };
+
+  function migrateUsers(s) {
+    if (!Array.isArray(s.users)) s.users = [];
+    var changed = false;
+    s.devices.forEach(function (d) {
+      var name = trimmed((d.values || {}).user);
+      if (!name) return;
+      var u = s.users.filter(function (x) { return x.name === name; })[0];
+      if (!u) {
+        u = { id: uid("u_"), name: name, createdAt: nowISO() };
+        s.users.push(u);
+        changed = true;
+      }
+      if (d.userId !== u.id) { d.userId = u.id; changed = true; }
+    });
+    return changed;
+  }
 
   function defaultFields() {
     return [
@@ -544,6 +568,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return {
       fields: defaultFields(),
       devices: [],
+      users: [],
       prefs: { collapsed: {}, sort: "name", navOpen: true },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
@@ -563,6 +588,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function nowISO() { return new Date().toISOString(); }
   function trimmed(v) { return String(v == null ? "" : v).trim(); }
+  function ipList(v) {
+    return String(v == null ? "" : v).split(/[\s,，;；]+/).map(trimmed).filter(Boolean);
+  }
   function norm(v) { return trimmed(v).toLowerCase(); }
 
   function isRealDate(s) {
@@ -744,7 +772,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       version: SCHEMA_VERSION,
       exportedAt: nowISO(),
       fields: clone(state.fields),
-      devices: clone(state.devices)
+      devices: clone(state.devices),
+      users: clone(state.users || [])
     };
   }
   function validateBackup(obj) {
@@ -795,6 +824,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       });
       return {
         id: String(d.id),
+        userId: d.userId || null,
         values: values,
         createdAt: d.createdAt || nowISO(),
         updatedAt: d.updatedAt || d.createdAt || nowISO()
@@ -803,11 +833,15 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var st = {
       fields: fields,
       devices: devices,
+      users: Array.isArray(obj.users) ? obj.users.map(function (u) {
+        return { id: String(u.id || uid("u_")), name: String(u.name || ""), createdAt: u.createdAt || nowISO() };
+      }).filter(function (u) { return u.name; }) : [],
       prefs: { collapsed: {}, sort: "name", navOpen: true },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
     };
     migrateToTypePresets(st);
+    migrateUsers(st);
     return st;
   }
 
@@ -853,6 +887,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!Array.isArray(fields) || !fields.length) store.write(KEYS.fields, defaultFields());
     var devices = store.read(KEYS.devices, null);
     if (!Array.isArray(devices)) store.write(KEYS.devices, []);
+    var users = store.read(KEYS.users, null);
+    if (!Array.isArray(users)) store.write(KEYS.users, []);
     var prefs = store.read(KEYS.prefs, null);
     if (!prefs || typeof prefs !== "object" || !prefs.collapsed) store.write(KEYS.prefs, { collapsed: {}, sort: "name", navOpen: true });
     var meta = store.read(KEYS.meta, null);
@@ -867,6 +903,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var s = createState();
     s.fields = store.read(KEYS.fields, defaultFields());
     s.devices = store.read(KEYS.devices, []);
+    s.users = store.read(KEYS.users, []);
     var prefs = store.read(KEYS.prefs, { collapsed: {}, sort: "name" });
     s.prefs = {
       collapsed: prefs.collapsed || {},
@@ -884,6 +921,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       store.write(KEYS.fields, s.fields);
       store.write(KEYS.devices, s.devices);
       store.write(KEYS.presets, s.presets);
+    }
+    if (migrateUsers(s)) {
+      store.write(KEYS.users, s.users);
+      store.write(KEYS.devices, s.devices);
     }
     return s;
   }
@@ -939,6 +980,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     pendingFocus: null,
     focusDivision: "",
     manageNode: "all",
+    groupMode: "org",
     selected: {},
     draft: null,
     draftDirty: false
@@ -1012,7 +1054,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     draft.meta = draft.meta || { version: SCHEMA_VERSION };
     draft.meta.version = SCHEMA_VERSION;
     draft.meta.lastSavedAt = nowISO();
-    var order = ["fields", "presets", "prefs", "devices", "meta"];
+    var order = ["fields", "presets", "prefs", "users", "devices", "meta"];
     var snapshot = {};
     try {
       for (var i = 0; i < order.length; i++) {
@@ -1304,6 +1346,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="table-head"><div class="table-title" id="manage-title">' + manageTitleHTML() + '</div><div id="sel-bar" class="sel-bar"></div></div>' +
       '<div class="tools-row">' +
       '<input class="input grow" data-mg-filter placeholder="筛选：名称、设备类型、使用人、IP、部门、分部" value="' + escapeHtml(ui.manageQuery) + '" style="max-width:360px">' +
+      '<select class="input" data-mg-group style="width:120px">' +
+      '<option value="org"' + (ui.groupMode === "org" ? " selected" : "") + ">按组织分组</option>" +
+      '<option value="user"' + (ui.groupMode === "user" ? " selected" : "") + ">按使用人分组</option>" +
+      "</select>" +
       '<select class="input" data-mg-sort style="width:140px">' +
       '<option value="name"' + (sort === "name" ? " selected" : "") + ">按设备类型</option>" +
       '<option value="updated"' + (sort === "updated" ? " selected" : "") + ">按最近更新</option>" +
@@ -2015,7 +2061,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (el) el.hidden = !hasFormContent();
   }
   function comboOptions(key) {
-    var base = (state.presets && state.presets[key]) || [];
+    var base;
+    if (key === "user") {
+      base = (state.users || []).map(function (u) { return u.name; });
+    } else {
+      base = (state.presets && state.presets[key]) || [];
+    }
     var counts = {};
     state.devices.forEach(function (d) {
       var v = trimmed((d.values || {})[key]);
@@ -2163,7 +2214,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       return '<select class="' + cls + '" ' + common + ">" + opts.join("") + "</select>";
     }
     var maxAttr = ' maxlength="' + maxLenOf(f) + '"';
-    if (f.key === "dept" || f.key === "division" || f.key === "name" || f.preset) {
+    if (f.key === "dept" || f.key === "division" || f.key === "name" || f.key === "user" || f.preset) {
       return '<div class="combo" data-combo="' + escapeHtml(f.key) + '">' +
         '<input class="' + cls + '" type="text" autocomplete="off" ' + common + maxAttr +
         ' value="' + escapeHtml(v) + '" placeholder="选择或输入">' +
@@ -2204,6 +2255,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<span class="reg-section-title section-title">扩展信息</span></div>' +
         '<div class="reg-grid">' + rowsHTML(buildRows(extra), values, errors) + "</div></div>";
     }
+    html += '<div class="reg-section"><div class="reg-section-head">' +
+      '<span class="reg-section-title section-title">多人多设备</span></div>' +
+      '<div id="extra-rows"></div>' +
+      '<button type="button" class="btn btn-sm" data-act="add-extra-row">＋ 为同一使用人再添加一台设备</button>' +
+      '<div class="small muted mt8">使用人共用；每台设备分别填写类型、IP、部门、分部。</div></div>';
     html += "</div>" +
       '<div class="reg-foot">' +
       '<span class="reg-dirty" data-reg-dirty' + (hasFormContent() ? "" : " hidden") + ">未保存</span>" +
@@ -2241,36 +2297,87 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     ui.form = { values: {}, errors: {}, editingId: null };
     ui.dirty = false;
   }
-  function opAddDevice(values) {
+  function opAddDevices(list) {
     var fields = enabledFields();
-    var v = validateDevice(values, fields);
-    if (!v.ok) return { ok: false, errors: v.errors };
-    var rec = { id: uid("d_"), values: {}, createdAt: nowISO(), updatedAt: nowISO() };
-    fields.forEach(function (f) { rec.values[f.key] = trimmed(values[f.key]); });
-    var r = commit(function (s) { s.devices.push(rec); });
-    if (r.ok) addLog("新增设备", rec.values.name + (rec.values.ip ? " / " + rec.values.ip : ""));
-    return r.ok ? { ok: true, device: rec } : { ok: false, error: r.error };
-  }
-  function saveRegister() {    var fields = enabledFields();
-    var res = validateDevice(ui.form.values, fields);
-    ui.form.errors = res.errors;
-    if (!res.ok) {
-      updateRegisterForm();
-      var first = null;
-      for (var i = 0; i < fields.length; i++) if (res.errors[fields[i].key]) { first = fields[i].key; break; }
-      var el = first ? document.querySelector('[data-field="' + first + '"]') : null;
-      if (el) el.focus();
-      toast("有 " + Object.keys(res.errors).length + " 处需要修改", "err");
-      return { ok: false, errors: res.errors };
+    for (var i = 0; i < list.length; i++) {
+      var v = validateDevice(list[i], fields);
+      if (!v.ok) return { ok: false, index: i, errors: v.errors };
     }
-    var r = opAddDevice(ui.form.values);
+    var recs = [];
+    var userName = trimmed(list[0].user);
+    var r = commit(function (s) {
+      var userId = null;
+      if (userName) {
+        var u = s.users.filter(function (x) { return x.name === userName; })[0];
+        if (!u) {
+          u = { id: uid("u_"), name: userName, createdAt: nowISO() };
+          s.users.push(u);
+        }
+        userId = u.id;
+      }
+      list.forEach(function (vals) {
+        var rec = { id: uid("d_"), userId: userId, values: {}, createdAt: nowISO(), updatedAt: nowISO() };
+        fields.forEach(function (f) { rec.values[f.key] = trimmed(vals[f.key]); });
+        s.devices.push(rec);
+        recs.push(rec);
+      });
+    });
+    if (r.ok) {
+      addLog("新增设备", list.length + " 台" + (list[0] && trimmed(list[0].name) ? " / " + trimmed(list[0].name) : "") + (userName ? " / " + userName : ""));
+    }
+    return r.ok ? { ok: true, devices: recs } : { ok: false, error: r.error };
+  }
+  function opAddDevice(values) {
+    var r = opAddDevices([values]);
+    return r.ok ? { ok: true, device: r.devices[0] } : r;
+  }
+  function extraRowHTML() {
+    var fields = enabledFields().filter(function (f) { return f.key !== "user"; });
+    return '<div class="extra-row" data-extra-row><div class="extra-grid">' +
+      fields.map(function (f) {
+        return '<label class="extra-field"><span>' + escapeHtml(f.label) + "</span>" +
+          '<input class="input" data-x="' + escapeHtml(f.key) + '" maxlength="' + maxLenOf(f) + '" placeholder="' + escapeHtml(f.label) + '"></label>';
+      }).join("") +
+      '<button type="button" class="icon-btn extra-del" data-act="remove-extra-row" title="移除这台设备">✕</button>' +
+      "</div></div>";
+  }
+
+  function saveRegister() {
+    var fields = enabledFields();
+    var rows = [clone(ui.form.values || {})];
+    document.querySelectorAll("[data-extra-row]").forEach(function (row) {
+      var vals = { user: (ui.form.values || {}).user || "" };
+      row.querySelectorAll("[data-x]").forEach(function (el) {
+        vals[el.getAttribute("data-x")] = el.value;
+      });
+      rows.push(vals);
+    });
+    var firstErr = null, errCount = 0;
+    rows.forEach(function (vals) {
+      var res = validateDevice(vals, fields);
+      if (!res.ok) {
+        errCount += Object.keys(res.errors).length;
+        if (!firstErr) firstErr = { errors: res.errors };
+      }
+    });
+    if (errCount) {
+      ui.form.errors = firstErr.errors;
+      updateRegisterForm();
+      var firstKey = Object.keys(firstErr.errors)[0];
+      var el = document.querySelector('[data-field="' + firstKey + '"]');
+      if (el) el.focus();
+      toast("有 " + errCount + " 处需要修改", "err");
+      return { ok: false };
+    }
+    var r = opAddDevices(rows);
     if (!r.ok) { toast(r.error || "保存失败", "err"); return r; }
     resetRegisterForm();
     ui.pendingFocus = "name";
     render();
-    toast("已保存");
-    return { ok: true, device: r.device };
+    toast(rows.length > 1 ? "已保存 " + rows.length + " 台设备" : "已保存");
+    return { ok: true };
   }
+
   function cancelRegister() {
     if (hasFormContent()) {
       confirmLeave(function () {
@@ -2305,6 +2412,14 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
 
   ACTION_HANDLERS["register-save"] = function () { saveRegister(); };
   ACTION_HANDLERS["register-cancel"] = function () { cancelRegister(); };
+  ACTION_HANDLERS["add-extra-row"] = function () {
+    var box = document.getElementById("extra-rows");
+    if (box) box.insertAdjacentHTML("beforeend", extraRowHTML());
+  };
+  ACTION_HANDLERS["remove-extra-row"] = function (el) {
+    var row = el.closest("[data-extra-row]");
+    if (row && row.parentNode) row.parentNode.removeChild(row);
+  };
 
   document.addEventListener("input", function (e) {
     var t = e.target;
@@ -2350,8 +2465,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function deviceDeptKey(d) {
     return fieldOn(state.fields, "dept") ? (trimmed((d.values || {}).dept) || NONE_KEY) : NONE_KEY;
   }
+  function deviceUserId(d) {
+    var uid = d.userId;
+    if (uid && (state.users || []).some(function (u) { return u.id === uid; })) return uid;
+    return NONE_KEY;
+  }
   function nodeDevices() {
     var node = ui.manageNode || "all";
+    if (ui.groupMode === "user" && node.indexOf("user:") === 0) {
+      var uid = node.slice(5);
+      return state.devices.filter(function (d) { return deviceUserId(d) === uid; });
+    }
+    if (ui.groupMode === "user") return state.devices;
     if (node.indexOf("div:") === 0) {
       var k = node.slice(4);
       return state.devices.filter(function (d) { return deviceDivKey(d) === k; });
@@ -2366,6 +2491,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function nodeLabel() {
     var node = ui.manageNode || "all";
+    if (ui.groupMode === "user" && node.indexOf("user:") === 0) {
+      var uid = node.slice(5);
+      if (uid === NONE_KEY) return "未指定使用人";
+      var u = (state.users || []).filter(function (x) { return x.id === uid; })[0];
+      return u ? u.name : "未指定使用人";
+    }
     if (node.indexOf("div:") === 0) {
       var k = node.slice(4);
       return k === NONE_KEY ? "未分类分部" : k;
@@ -2384,6 +2515,27 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<span class="muted">共 ' + all + " 台" + (trimmed(ui.manageQuery) ? "，筛选出 " + shown + " 台" : "") + "</span>";
   }
   function manageTreeHTML() {
+    if (ui.groupMode === "user") {
+      var counts = {};
+      state.devices.forEach(function (d) { var k = deviceUserId(d); counts[k] = (counts[k] || 0) + 1; });
+      var html = '<div class="gt-node' + ((ui.manageNode || "all") === "all" ? " selected" : "") +
+        '" data-act="pick-node" data-node="all"><span class="gt-label">全部设备</span><span class="gt-count">' +
+        state.devices.length + "</span></div>";
+      (state.users || []).filter(function (u) { return counts[u.id]; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "zh-Hans-CN"); })
+        .forEach(function (u) {
+          var key = "user:" + u.id;
+          html += '<div class="gt-row' + ((ui.manageNode || "") === key ? " selected" : "") +
+            '" data-act="pick-node" data-node="' + escapeHtml(key) + '"><span class="gt-label">' +
+            escapeHtml(u.name) + '</span><span class="gt-count">' + counts[u.id] + "</span></div>";
+        });
+      if (counts[NONE_KEY]) {
+        html += '<div class="gt-row' + ((ui.manageNode || "") === "user:" + NONE_KEY ? " selected" : "") +
+          '" data-act="pick-node" data-node="user:' + NONE_KEY + '"><span class="gt-label">未指定使用人</span>' +
+          '<span class="gt-count">' + counts[NONE_KEY] + "</span></div>";
+      }
+      return html;
+    }
     var groups = groupDevices(state.devices, state.fields, state.prefs.sort);
     var c = state.prefs.collapsed || {};
     var html = '<div class="gt-node' + ((ui.manageNode || "all") === "all" ? " selected" : "") +
@@ -2431,7 +2583,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<td class="idx">' + (i + 1) + "</td>" + fields.map(function (f) {
         var val = trimmed(v[f.key]);
         if (f.key === "ip" && val) {
-          return '<td><span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(val) + '" title="点击复制 IP">' + escapeHtml(val) + "</span></td>";
+          var ips = ipList(val);
+          var shown = ips.length > 1 ? escapeHtml(ips[0]) + ' <span class="muted">+' + (ips.length - 1) + "</span>" : escapeHtml(val);
+          return '<td><span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(ips.join(", ")) + '" title="点击复制全部 IP：' + escapeHtml(ips.join(", ")) + '">' + shown + "</span></td>";
         }
         var cls = f.key === "name" ? ' class="cell-name"' : "";
         return "<td" + cls + ">" + (val ? escapeHtml(val) : '<span class="muted">—</span>') + "</td>";
@@ -2534,7 +2688,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       var val = trimmed((d.values || {})[f.key]);
       var body = val ? escapeHtml(val) : '<span class="muted">—</span>';
       if (f.key === "ip" && val) {
-        body = '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(val) + '" title="点击复制 IP">' + escapeHtml(val) + "</span>";
+        var ips = ipList(val);
+        body = '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(ips.join(", ")) + '" title="点击复制全部 IP">' + ips.map(escapeHtml).join("<br>") + "</span>";
       }
       return "<dt>" + escapeHtml(f.label) + "</dt><dd>" + body + "</dd>";
     }).join("");
@@ -2738,6 +2893,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!t || !t.getAttribute) return;
     var act = t.getAttribute("data-act");
     if (t.getAttribute("data-mg-sort") !== null) setSort(t.value);
+    if (t.getAttribute("data-mg-group") !== null) {
+      ui.groupMode = t.value === "user" ? "user" : "org";
+      ui.manageNode = "all";
+      render();
+    }
     if (act === "select-row") {
       if (t.checked) ui.selected[t.getAttribute("data-id")] = true;
       else delete ui.selected[t.getAttribute("data-id")];
@@ -2768,7 +2928,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return '<div class="device-row" data-act="open-device" data-id="' + escapeHtml(d.id) + '">' +
       '<div class="device-name">' + renderHighlighted(v.name || "未命名", tokens) + "</div>" +
       '<div class="device-cell">' + (trimmed(v.user) ? renderHighlighted(v.user, tokens) : '<span class="muted">—</span>') + "</div>" +
-      '<div class="device-cell">' + (trimmed(v.ip) ? '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(trimmed(v.ip)) + '" title="点击复制 IP">' + renderHighlighted(v.ip, tokens) + "</span>" : '<span class="muted">—</span>') + "</div>" +
+      '<div class="device-cell">' + (trimmed(v.ip) ? (function () {
+        var ips = ipList(v.ip);
+        var shown = ips.length > 1 ? escapeHtml(ips[0]) + ' <span class="muted">+' + (ips.length - 1) + "</span>" : renderHighlighted(v.ip, tokens);
+        return '<span class="ip-copy" data-act="copy-ip" data-ip="' + escapeHtml(ips.join(", ")) + '" title="点击复制全部 IP">' + shown + "</span>";
+      })() : '<span class="muted">—</span>') + "</div>" +
       '<div class="device-cell">' + (divDept ? renderHighlighted(divDept, tokens) : '<span class="muted">—</span>') + "</div>" +
       '<div class="row-actions"><span class="muted small">查看 →</span></div></div>';
   }
@@ -3220,6 +3384,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ui.dirty = false;
       ui.focusDivision = "";
       ui.manageNode = "all";
+      ui.groupMode = "org";
       ui.selected = {};
       ui.draft = null;
       ui.draftDirty = false;
