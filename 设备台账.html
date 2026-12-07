@@ -128,8 +128,6 @@ a{color:inherit;text-decoration:none}
 .stat-ico{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;background:#f2f6fd;color:#7c93b8;display:flex;align-items:center;justify-content:center}
 .stat-ico svg{width:22px;height:22px}
 .stat.accent .stat-ico{background:#e8f0ff;color:var(--brand)}
-.stat-go{position:absolute;left:22px;bottom:12px;font-size:11.5px;color:var(--brand);opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s}
-.stat.clickable:hover .stat-go{opacity:1;transform:none}
 .pick-row{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
 .pick-row:last-child{border-bottom:0}
 .pick-row:hover{background:#f7f9fd}
@@ -1337,13 +1335,13 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     var stats = '<div class="stats">' +
       '<div class="card stat accent clickable" data-act="stat-total" title="查看全部设备">' +
       '<div class="stat-label">设备总数</div><div class="stat-num">' + s.total + "<small>台</small></div>" +
-      '<div class="stat-ico">' + icons.total + '</div><div class="stat-go">查看全部 →</div></div>' +
+      '<div class="stat-ico">' + icons.total + "</div></div>" +
       '<div class="card stat clickable" data-act="stat-divisions" title="查看分部明细">' +
       '<div class="stat-label">分部</div><div class="stat-num">' + s.divisions + "<small>个</small></div>" +
-      '<div class="stat-ico">' + icons.div + '</div><div class="stat-go">查看明细 →</div></div>' +
+      '<div class="stat-ico">' + icons.div + "</div></div>" +
       '<div class="card stat clickable" data-act="stat-depts" title="查看部门明细">' +
       '<div class="stat-label">部门</div><div class="stat-num">' + s.depts + "<small>个</small></div>" +
-      '<div class="stat-ico">' + icons.dept + '</div><div class="stat-go">查看明细 →</div></div>' +
+      '<div class="stat-ico">' + icons.dept + "</div></div>" +
       "</div>";
     if (!state.devices.length) {
       return stats + emptyView("还没有设备", "登记第一台设备后，这里会显示数量和分部概览。",
