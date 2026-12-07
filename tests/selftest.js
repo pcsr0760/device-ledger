@@ -2073,6 +2073,32 @@
     ok(save && !save.closest(".fields-scroll"), "保存按钮应在滚动区外");
   });
 
+  T("P6-36", "数据文件快照可导出与恢复", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", ip: "1.1.1.1" });
+    var snap = L.fs.snapshot();
+    eq(snap.devices.length, 1);
+    ok(Array.isArray(snap.logs) && Array.isArray(snap.fields));
+    snap.devices = [];
+    var r = L.fs.apply(JSON.parse(JSON.stringify(snap)));
+    ok(r.ok, r.error || "应能恢复");
+    eq(L.state.devices.length, 0);
+  });
+
+  T("P6-37", "数据文件写入包含设备与日志", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    var written = null;
+    L.fs.setIO({ write: function (t) { written = t; }, read: function () { return null; } });
+    L.fs.useMock();
+    L.fs.saveNow(true);
+    ok(!!written, "应写入数据文件");
+    var obj = JSON.parse(written);
+    eq(obj.devices.length, 1);
+    ok(Array.isArray(obj.logs));
+    ok(obj.app === "设备登记管理系统");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

@@ -158,6 +158,8 @@ a{color:inherit;text-decoration:none}
 .ql-small .ql-date{font-size:8.5px}
 .qr-preview-style{margin-bottom:10px;font-size:12.5px;color:var(--muted)}
 .card-foot{display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#fs-banner{position:fixed;left:0;right:0;top:0;z-index:80;background:#1e3a8a;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:13px}
+#fs-banner[hidden]{display:none!important}
 .card-foot .btn{min-width:88px}
 .fields-scroll{max-height:460px;overflow-y:auto}
 .fields-scroll thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:inset 0 -1px 0 var(--line)}
@@ -483,6 +485,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   <span class="spacer"></span>
   <button class="btn btn-sm" data-act="export-backup">立即导出备份</button>
   <button class="btn btn-sm" data-act="hide-storage-banner">关闭提示</button>
+</div>
+<div id="fs-banner" hidden>
+  <span>data 文件夹需要授权，授权后继续使用 data\设备数据.json</span>
+  <span class="spacer"></span>
+  <button class="btn btn-sm" data-act="fs-grant">连接 data 文件夹</button>
 </div>
 <div id="app">
   <aside id="sidebar">
@@ -1138,6 +1145,212 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     logList.unshift({ time: nowStamp(), action: action, detail: detail || "" });
     if (logList.length > 500) logList.length = 500;
     try { store.write(KEYS.logs, logList); } catch (e) {}
+    if (fsConnected) fsSchedule();
+  }
+
+  /* =====================================================================
+   * 数据文件夹（File System Access）：data\设备数据.json
+   * ===================================================================== */
+  var FS_FILE = "设备数据.json";
+  var FS_DB = "deviceLedger-fs";
+  var fsHandle = null, fsConnected = false, fsTimer = null, fsIO = null;
+
+  function fsSupported() { return typeof window.showDirectoryPicker === "function"; }
+  function fsSnapshot() {
+    return {
+      app: APP_NAME, version: 1, exportedAt: nowISO(),
+      fields: clone(state.fields), presets: clone(state.presets || {}),
+      prefs: clone(state.prefs || {}), users: clone(state.users || []),
+      devices: clone(state.devices), logs: clone(logList),
+      meta: clone(state.meta || {})
+    };
+  }
+  function fsApply(obj) {
+    var v = validateBackup(obj);
+    if (!v.ok) return { ok: false, error: v.error };
+    state = stateFromBackup(obj);
+    logList = Array.isArray(obj.logs) ? obj.logs.slice(0, 500) : [];
+    store.write(KEYS.fields, state.fields);
+    store.write(KEYS.presets, state.presets);
+    store.write(KEYS.prefs, state.prefs);
+    store.write(KEYS.users, state.users);
+    store.write(KEYS.devices, state.devices);
+    store.write(KEYS.logs, logList);
+    store.write(KEYS.meta, state.meta);
+    ui.setDraft = null;
+    render();
+    return { ok: true };
+  }
+  function fsReadText() {
+    return fsHandle.getFileHandle(FS_FILE).then(function (fh) {
+      return fh.getFile().then(function (f) { return f.text(); });
+    }).catch(function (e) {
+      if (e && e.name === "NotFoundError") return null;
+      throw e;
+    });
+  }
+  function fsWriteText(text) {
+    return fsHandle.getFileHandle(FS_FILE, { create: true }).then(function (fh) {
+      return fh.createWritable().then(function (w) {
+        return w.write(text).then(function () { return w.close(); });
+      });
+    });
+  }
+  function fsSaveNow(silent) {
+    if (!fsConnected || !fsHandle) return Promise.resolve(false);
+    var text = JSON.stringify(fsSnapshot(), null, 2);
+    var p;
+    try {
+      p = fsIO ? fsIO.write(text) : fsWriteText(text);
+    } catch (e) {
+      if (!silent) toast("写入 data 文件夹失败", "err");
+      return Promise.resolve(false);
+    }
+    return Promise.resolve(p).then(function () {
+      if (!silent) toast("已写入 data\\" + FS_FILE);
+      return true;
+    }).catch(function () {
+      if (!silent) toast("写入 data 文件夹失败", "err");
+      return false;
+    });
+  }
+  function fsSchedule() {
+    if (!fsConnected) return;
+    clearTimeout(fsTimer);
+    fsTimer = setTimeout(function () { fsSaveNow(true); }, 400);
+  }
+  function fsLoadOrInit() {
+    if (!fsConnected || !fsHandle) return Promise.resolve(false);
+    var read = fsIO ? fsIO.read : fsReadText;
+    return Promise.resolve().then(read).then(function (text) {
+      if (text && String(text).trim()) {
+        var obj;
+        try { obj = JSON.parse(text); } catch (e) { toast("data\\" + FS_FILE + " 格式错误", "err"); return false; }
+        var r = fsApply(obj);
+        if (!r.ok) { toast(r.error || "数据文件无效", "err"); return false; }
+        toast("已从 data 文件夹载入数据");
+        return true;
+      }
+      return fsSaveNow(true).then(function () {
+        toast("已创建 data\\" + FS_FILE);
+        return true;
+      });
+    });
+  }
+  function fsIdbOpen() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(FS_DB, 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains("handles")) req.result.createObjectStore("handles");
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function fsIdbGet() {
+    return fsIdbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readonly");
+        var g = tx.objectStore("handles").get("dir");
+        g.onsuccess = function () { resolve(g.result); };
+        g.onerror = function () { reject(g.error); };
+      });
+    });
+  }
+  function fsIdbSet(dir) {
+    return fsIdbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").put(dir, "dir");
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function fsIdbDel() {
+    return fsIdbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").delete("dir");
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      });
+    });
+  }
+  function fsConnect() {
+    if (!fsSupported()) { toast("当前浏览器不支持文件夹授权，请使用 Chrome 或 Edge", "err"); return; }
+    window.showDirectoryPicker({ mode: "readwrite" }).then(function (dir) {
+      return dir.requestPermission({ mode: "readwrite" }).then(function (perm) {
+        if (perm !== "granted") throw new Error("未获得文件夹读写权限");
+        var dataDir = dir.name === "data" ? Promise.resolve(dir) : dir.getDirectoryHandle("data", { create: true });
+        return dataDir.then(function (d) {
+          fsHandle = d;
+          fsConnected = true;
+          hideFsBanner();
+          return fsIdbSet(d).catch(function () {}).then(function () { return fsLoadOrInit(); }).then(function () { render(); });
+        });
+      });
+    }).catch(function (e) {
+      if (e && e.name === "AbortError") return;
+      toast("连接失败：" + ((e && e.message) || e), "err");
+    });
+  }
+  function fsGrant() {
+    if (!fsHandle) { fsConnect(); return; }
+    fsHandle.requestPermission({ mode: "readwrite" }).then(function (perm) {
+      if (perm !== "granted") { toast("仍未获得文件夹权限", "err"); return; }
+      fsConnected = true;
+      hideFsBanner();
+      fsLoadOrInit().then(function () { render(); });
+    }).catch(function () { toast("授权失败", "err"); });
+  }
+  function fsDisconnect() {
+    fsConnected = false;
+    fsHandle = null;
+    hideFsBanner();
+    fsIdbDel().catch(function () {});
+    render();
+    toast("已断开 data 文件夹，回到浏览器存储");
+  }
+  function showFsBanner() {
+    var b = document.getElementById("fs-banner");
+    if (b) b.hidden = false;
+  }
+  function hideFsBanner() {
+    var b = document.getElementById("fs-banner");
+    if (b) b.hidden = true;
+  }
+  function fsStatusText() {
+    if (fsConnected) return "已连接：data\\" + FS_FILE;
+    if (!fsSupported()) return "当前浏览器不支持文件夹授权，请使用 Chrome / Edge";
+    if (fsHandle) return "需要授权后才能读写 data 文件夹";
+    return "未连接，当前使用浏览器本地存储";
+  }
+  function dataFileHTML() {
+    var supported = fsSupported();
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">数据文件（data 文件夹）</div></div>' +
+      '<div class="card-body"><div class="small">' + escapeHtml(fsStatusText()) + "</div>" +
+      '<div class="small muted mt8">选择 HTML 所在的文件夹后，会自动使用（或创建）里面的 data 文件夹，数据写入 data\\' + FS_FILE +
+      "；设备、登记项、预设、使用人、设置和日志都会自动同步，密码不写入数据文件。</div>" +
+      '<div class="toolbar mt16">' +
+      '<button class="btn" data-act="fs-connect"' + (supported ? "" : " disabled") + ">选择数据文件夹</button>" +
+      (fsConnected ? '<button class="btn" data-act="fs-save">立即写入</button><button class="btn btn-danger-ghost" data-act="fs-disconnect">断开连接</button>' : "") +
+      "</div></div></div>";
+  }
+  function fsBoot() {
+    if (!fsSupported()) return;
+    fsIdbGet().then(function (dir) {
+      if (!dir) return;
+      fsHandle = dir;
+      return dir.queryPermission({ mode: "readwrite" }).then(function (perm) {
+        if (perm === "granted") {
+          fsConnected = true;
+          return fsLoadOrInit().then(function () { render(); });
+        }
+        showFsBanner();
+        render();
+      });
+    }).catch(function () {});
   }
   function viewLogs() {
     var rows = logList.map(function (l) {
@@ -1257,6 +1470,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       return { ok: false, error: "数据未能保存" };
     }
     state = draft;
+    if (fsConnected) fsSchedule();
     return { ok: true };
   }
 
@@ -1612,6 +1826,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       codeSettingsHTML() +
       qrSettingsHTML() +
       securityHTML() +
+      dataFileHTML() +
       dataInfoHTML();
   }
 
@@ -2381,6 +2596,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     "preset-delete": function (el) { deletePresetGroup(el.getAttribute("data-key")); },
     "pwd-change": function () { openChangePwd(); },
     "pwd-reset": function () { resetPwd(); },
+    "fs-connect": function () { fsConnect(); },
+    "fs-grant": function () { fsGrant(); },
+    "fs-save": function () { fsSaveNow(); },
+    "fs-disconnect": function () {
+      confirmDialog({
+        title: "断开数据文件夹？",
+        bodyHTML: "<p>断开后数据仍保存在浏览器本地存储，但不再写入 data\\" + FS_FILE + "。</p>",
+        danger: true,
+        okText: "断开",
+        onOk: function () { fsDisconnect(); }
+      });
+    },
     "logs-clear": function () {
       confirmDialog({
         title: "清空日志？",
@@ -3935,6 +4162,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     });
     if (!storageOK) showStorageBanner("当前浏览器禁止本地存储，数据将无法保存。请更换浏览器或允许站点数据。");
     initLogin();
+    fsBoot();
   }
 
   window.__ledger = {
@@ -3945,6 +4173,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     commit: commit,
     auth: { verify: verifyPwd, get: getAuthRec, set: setPwd },
     qr: { payload: qrPayload, svg: qrSvg, label: labelHTML },
+    fs: {
+      snapshot: fsSnapshot, apply: fsApply, saveNow: fsSaveNow, status: fsStatusText,
+      setIO: function (io) { fsIO = io; },
+      useMock: function () { fsConnected = true; fsHandle = {}; }
+    },
     ops: typeof OPS !== "undefined" ? OPS : {},
     render: render,
     refresh: refresh,
@@ -3983,6 +4216,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       ui.draft = null;
       ui.draftDirty = false;
       ui.setDraft = null;
+      fsConnected = false;
+      fsHandle = null;
+      fsIO = null;
+      hideFsBanner();
       seedDefaultsIfNeeded(store);
       store.write(KEYS.fields, state.fields);
       store.write(KEYS.devices, state.devices);
