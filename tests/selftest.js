@@ -2037,6 +2037,18 @@
     eq(L.state.prefs.qrStyle, "large", "保存后应写入");
   });
 
+  T("P6-34", "登记管理默认显示 8 条并可滚动", function () {
+    reset();
+    for (var i = 1; i <= 4; i++) L.ops.addField({ label: "字段" + i, type: "text" });
+    go("settings");
+    var box = document.querySelector(".fields-scroll");
+    ok(!!box, "应有滚动容器");
+    ok(box.scrollHeight > box.clientHeight, "超过 8 条应出现纵向滚动");
+    ok(box.clientHeight <= 470, "默认高度应约等于 8 行");
+    var save = document.querySelector('[data-act="settings-save"][data-card="fields"]');
+    ok(save && !save.closest(".fields-scroll"), "保存按钮应在滚动区外");
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {
