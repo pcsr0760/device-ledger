@@ -153,7 +153,10 @@ a{color:inherit;text-decoration:none}
 .code-cell,.code-text{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:nowrap;color:#374151}
 .code-col{width:140px}
 .ql-small{width:80mm;height:30mm;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;border:1.6px solid #0f172a;border-left:4px solid var(--brand);border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(15,23,42,.10)}
-.ql-small .ql-qr{display:flex;align-items:center;justify-content:center;padding:5px;border-right:1px solid #1f2937;background:#f8fafc}
+.ql-small .ql-qr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px;border-right:1px solid #1f2937;background:#f8fafc}
+.ql-date{margin-top:2px;font-size:9px;color:#6b7280;letter-spacing:.2px;text-align:center;line-height:1.2}
+.ql-small .ql-date{font-size:8.5px}
+.qr-preview-style{margin-bottom:10px;font-size:12.5px;color:var(--muted)}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .ql-small .ql-line{display:flex;gap:4px;padding:4px 8px;border-bottom:1px solid #d1d5db;font-size:11px;line-height:1.35}
@@ -663,7 +666,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "large",
+        qrStyle: "small",
         qrTitle: "固定资产卡片",
         codePrefix: "SB"
       },
@@ -950,7 +953,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
         qrContent: ["name", "ip", "user", "dept", "division"],
-        qrStyle: "large",
+        qrStyle: "small",
         qrTitle: "固定资产卡片",
         codePrefix: "SB"
       },
@@ -1012,7 +1015,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       collapsed: {}, sort: "name", navOpen: true,
       qrLabel: ["name", "ip", "user", "dept", "division"],
       qrContent: ["name", "ip", "user", "dept", "division"],
-      qrStyle: "large",
+      qrStyle: "small",
       qrTitle: "固定资产卡片",
       codePrefix: "SB"
     });
@@ -1036,7 +1039,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       navOpen: prefs.navOpen !== false,
       qrLabel: Array.isArray(prefs.qrLabel) ? prefs.qrLabel : ["name", "ip", "user", "dept", "division"],
       qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"],
-      qrStyle: (prefs.qrStyle === "small" || prefs.qrStyle === "ticket") ? "small" : "large",
+      qrStyle: prefs.qrStyle === "large" ? "large" : "small",
       qrTitle: prefs.qrTitle || "固定资产卡片",
       codePrefix: prefs.codePrefix || "SB"
     };
@@ -1560,21 +1563,27 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function qrMaxFields() { return (state.prefs.qrStyle === "small") ? 4 : 8; }
   function labelFields() {
     var keys = state.prefs.qrLabel || [];
-    var list = enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
-    return list.slice(0, qrMaxFields());
+    return enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
   }
-  function labelHTML(d) {
-    var style = state.prefs.qrStyle === "small" ? "small" : "large";
+  function fmtDateCN(v) {
+    var d = v ? new Date(v) : null;
+    if (!d || isNaN(d.getTime())) return "";
+    return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+  function labelHTML(d, styleOverride) {
+    var style = styleOverride || (state.prefs.qrStyle === "large" ? "large" : "small");
+    var max = style === "small" ? 4 : 8;
     var list = labelFields().filter(function (f) {
       return trimmed((d.values || {})[f.key]);
-    });
+    }).slice(0, max);
     var qr = qrSvg(qrPayload(d));
+    var date = '<div class="ql-date">' + escapeHtml(fmtDateCN(d.createdAt || d.updatedAt)) + "</div>";
     if (style === "small") {
       var lines = list.map(function (f) {
         return '<div class="ql-line"><span>' + escapeHtml(f.label) + "：</span><b>" +
           escapeHtml(trimmed(d.values[f.key])) + "</b></div>";
       }).join("");
-      return '<div class="qr-label ql-small"><div class="ql-qr">' + qr + '</div><div class="ql-lines">' + lines + "</div></div>";
+      return '<div class="qr-label ql-small"><div class="ql-qr">' + qr + date + '</div><div class="ql-lines">' + lines + "</div></div>";
     }
     var total = list.length;
     var start = Math.max(0, total - 4);
@@ -1582,29 +1591,43 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       escapeHtml(state.prefs.qrTitle || "固定资产卡片") + "</th></tr>";
     if (!total) {
       rows += '<tr><td class="ql-k">编号：</td><td class="ql-v">' + escapeHtml(shortDeviceId(d)) +
-        '</td><td class="ql-qr" rowspan="1">' + qr + "</td></tr>";
+        '</td><td class="ql-qr" rowspan="1">' + qr + date + "</td></tr>";
     } else {
       list.forEach(function (f, i) {
         var isStart = i === start;
         var span = i < start ? ' colspan="2"' : "";
         rows += "<tr><td class=\"ql-k\">" + escapeHtml(f.label) + "：</td><td class=\"ql-v\"" + span + ">" +
           escapeHtml(trimmed(d.values[f.key])) + "</td>" +
-          (isStart ? '<td class="ql-qr" rowspan="' + (total - start) + '">' + qr + "</td>" : "") + "</tr>";
+          (isStart ? '<td class="ql-qr" rowspan="' + (total - start) + '">' + qr + date + "</td>" : "") + "</tr>";
       });
     }
     return '<div class="qr-label ql-large"><table class="ql-table">' +
       '<colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>' +
       "<tbody>" + rows + "</tbody></table></div>";
   }
+  function printLabels(devices, style) {
+    var sheet = document.querySelector("[data-qr-sheet]");
+    var note = document.querySelector(".qr-preview-style");
+    if (sheet) sheet.innerHTML = devices.map(function (d) { return labelHTML(d, style); }).join("");
+    if (note) {
+      note.innerHTML = "当前样式：<b>" + (style === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）") + "</b>";
+    }
+    setTimeout(function () { try { window.print(); } catch (e) {} }, 120);
+  }
   function openPrintPreview(devices, title) {
     if (!devices.length) return;
+    var style = state.prefs.qrStyle === "large" ? "large" : "small";
     openModal({
-      title: title + "（" + devices.length + " 张）",
+      title: "标签预览（" + devices.length + " 张）",
       wide: true,
-      body: '<div class="qr-sheet">' + devices.map(labelHTML).join("") + "</div>",
+      body: '<div class="qr-preview-style">当前样式：<b>' +
+        (style === "small" ? "小标签（80 × 30 mm）" : "大标签（80 × 80 mm）") + "</b></div>" +
+        '<div class="qr-sheet" data-qr-sheet>' +
+        devices.map(function (d) { return labelHTML(d, style); }).join("") + "</div>",
       actions: [
         { key: "close", label: "关闭" },
-        { key: "print", label: "打印", kind: "primary", onClick: function () { window.print(); } }
+        { key: "print-large", label: "打印大标签", onClick: function () { printLabels(devices, "large"); return false; } },
+        { key: "print-small", label: "打印小标签", kind: "primary", onClick: function () { printLabels(devices, "small"); return false; } }
       ]
     });
   }
@@ -1613,7 +1636,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     enabledFields().forEach(function (f) {
       if (vals[f.key] === undefined) vals[f.key] = "示例值";
     });
-    return { id: "d_sample01", values: vals };
+    return { id: "d_sample01", createdAt: nowISO(), values: vals };
   }
   function qrSettingsHTML() {
     var fields = enabledFields();
@@ -3017,7 +3040,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="drawer-body"><dl class="kv">' + kv + "</dl>" +
       '<div class="drawer-qr"><div class="drawer-qr-title">二维码标签</div>' + labelHTML(d) +
       '<div class="drawer-qr-actions">' +
-      '<button class="btn btn-sm" data-act="device-qr" data-id="' + escapeHtml(d.id) + '">打印预览</button>' +
+      '<button class="btn btn-sm" data-act="device-qr" data-id="' + escapeHtml(d.id) + '">标签预览</button>' +
       '<button class="btn btn-sm btn-primary" data-act="device-print" data-id="' + escapeHtml(d.id) + '">打印</button>' +
       "</div></div>" +
       '<div class="meta-time">创建：' + fmtTime(d.createdAt) + "<br>更新：" + fmtTime(d.updatedAt) + "</div></div>" +
