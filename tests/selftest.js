@@ -1785,6 +1785,22 @@
     ok(document.querySelector(".qr-preview").textContent.indexOf("192.168.1.21") < 0, "取消勾选后预览应去掉 IP");
   });
 
+  T("P6-19", "标签样式三种可选并同步预览", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("settings");
+    ok(document.querySelector(".qr-preview .ql-classic"), "默认应为经典样式");
+    document.querySelector('[data-act="qr-style"][data-style="card"]').click();
+    ok(document.querySelector(".qr-preview .ql-card"), "预览应切换为卡片样式");
+    eq(L.state.prefs.qrStyle, "card");
+    document.querySelector('[data-act="qr-style"][data-style="ticket"]').click();
+    ok(document.querySelector(".qr-preview .ql-ticket"), "预览应切换为票据样式");
+    go("manage");
+    rowByName("打印机").click();
+    ok(document.querySelector(".drawer .ql-ticket"), "详情标签应使用所选样式");
+    document.querySelector(".drawer [data-act='drawer-close']").click();
+  });
+
   /* ---------------- 输出 ---------------- */
   var failed = cases.filter(function (c) { return !c.ok; });
   var report = {

@@ -137,8 +137,29 @@ a{color:inherit;text-decoration:none}
 .qr-group{margin-bottom:14px}
 .qr-checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
 .qr-check{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
-.qr-label{display:flex;gap:10px;align-items:center;border:1px dashed #cbd5e1;border-radius:8px;padding:8px;background:#fff;break-inside:avoid}
-.qr-label svg{width:96px;height:96px;flex:0 0 96px}
+.qr-label{position:relative;overflow:hidden;break-inside:avoid;background:#fff;color:#111827}
+.qr-label svg{flex:0 0 auto}
+.ql-classic{display:flex;gap:10px;align-items:center;border:1px solid #dbe3f0;border-radius:8px;padding:8px;box-shadow:0 2px 8px rgba(16,24,40,.05)}
+.ql-classic svg{width:100px;height:100px}
+.ql-card{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border:1px solid #dbe3f0;border-radius:12px;padding:14px 12px 12px;background:linear-gradient(180deg,#f6f9ff,#fff)}
+.ql-card::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:linear-gradient(90deg,#2563eb,#7aa7ff)}
+.ql-card svg{width:120px;height:120px}
+.ql-card .ql-info{width:100%}
+.ql-card .ql-line{justify-content:center;font-size:11px}
+.ql-ticket{display:flex;gap:8px;align-items:center;border:1px solid #e5e9f0;border-left:4px solid var(--brand);border-radius:4px;padding:8px 10px}
+.ql-ticket svg{width:74px;height:74px}
+.ql-ticket .ql-info{font-size:10.5px}
+.qr-styles{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.qr-style{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:12.5px;color:#4b5563;min-width:104px}
+.qr-style:hover{border-color:#c9d6ee}
+.qr-style.active{border-color:var(--brand);background:#f4f8ff;color:var(--brand);font-weight:600}
+.qs-demo{width:56px;height:34px;border-radius:4px;border:1px solid #e3e9f2;background:#fff;position:relative;overflow:hidden}
+.qs-classic::before{content:"";position:absolute;left:6px;top:7px;width:18px;height:20px;background:#9fb3d1;border-radius:2px}
+.qs-classic::after{content:"";position:absolute;right:6px;top:9px;width:24px;height:16px;background:repeating-linear-gradient(#d7e0ee 0 3px,transparent 3px 6px)}
+.qs-card::before{content:"";position:absolute;left:17px;top:4px;width:22px;height:16px;background:#9fb3d1;border-radius:2px}
+.qs-card::after{content:"";position:absolute;left:11px;bottom:5px;width:34px;height:8px;background:repeating-linear-gradient(#d7e0ee 0 2px,transparent 2px 4px)}
+.qs-ticket::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
+.qs-ticket::after{content:"";position:absolute;left:9px;top:7px;width:18px;height:18px;background:#9fb3d1;border-radius:2px}
 .ql-info{font-size:11px;line-height:1.5;min-width:0;flex:1}
 .ql-line{display:flex;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ql-line span{color:#6b7280}
@@ -610,7 +631,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       prefs: {
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
-        qrContent: ["name", "ip", "user", "dept", "division"]
+        qrContent: ["name", "ip", "user", "dept", "division"],
+        qrStyle: "classic"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: null }
@@ -892,7 +914,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       prefs: {
         collapsed: {}, sort: "name", navOpen: true,
         qrLabel: ["name", "ip", "user", "dept", "division"],
-        qrContent: ["name", "ip", "user", "dept", "division"]
+        qrContent: ["name", "ip", "user", "dept", "division"],
+        qrStyle: "classic"
       },
       presets: { name: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] },
       meta: { version: SCHEMA_VERSION, lastSavedAt: nowISO() }
@@ -950,7 +973,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!prefs || typeof prefs !== "object" || !prefs.collapsed) store.write(KEYS.prefs, {
       collapsed: {}, sort: "name", navOpen: true,
       qrLabel: ["name", "ip", "user", "dept", "division"],
-      qrContent: ["name", "ip", "user", "dept", "division"]
+      qrContent: ["name", "ip", "user", "dept", "division"],
+      qrStyle: "classic"
     });
     var meta = store.read(KEYS.meta, null);
     if (!meta || typeof meta !== "object") store.write(KEYS.meta, { version: SCHEMA_VERSION, lastSavedAt: null });
@@ -971,7 +995,8 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       sort: prefs.sort === "updated" ? "updated" : "name",
       navOpen: prefs.navOpen !== false,
       qrLabel: Array.isArray(prefs.qrLabel) ? prefs.qrLabel : ["name", "ip", "user", "dept", "division"],
-      qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"]
+      qrContent: Array.isArray(prefs.qrContent) ? prefs.qrContent : ["name", "ip", "user", "dept", "division"],
+      qrStyle: prefs.qrStyle || "classic"
     };
     var presets = store.read(KEYS.presets, { type: DEFAULT_TYPE_OPTIONS.slice(), dept: [], division: [] });
     s.presets = {
@@ -1500,11 +1525,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     return enabledFields().filter(function (f) { return keys.indexOf(f.key) >= 0; });
   }
   function labelHTML(d) {
+    var style = state.prefs.qrStyle || "classic";
     var info = labelFields().map(function (f) {
       var v = trimmed((d.values || {})[f.key]);
       return v ? '<div class="ql-line"><span>' + escapeHtml(f.label) + "</span><b>" + escapeHtml(v) + "</b></div>" : "";
     }).join("");
-    return '<div class="qr-label">' + qrSvg(qrPayload(d)) + '<div class="ql-info">' + info + "</div></div>";
+    return '<div class="qr-label ql-' + style + '">' + qrSvg(qrPayload(d)) + '<div class="ql-info">' + info + "</div></div>";
   }
   function openPrintPreview(devices, title) {
     if (!devices.length) return;
@@ -1535,7 +1561,12 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       }).join("");
     }
     return '<div class="card mt16"><div class="card-head"><div class="card-title">二维码标签</div></div>' +
-      '<div class="card-body"><div class="qr-group"><div class="small"><b>标签上显示</b></div>' +
+      '<div class="card-body"><div class="qr-group"><div class="small"><b>标签样式</b></div>' +
+      '<div class="qr-styles">' + [["classic", "经典横版"], ["card", "卡片竖版"], ["ticket", "票据窄版"]].map(function (s) {
+        return '<button type="button" class="qr-style' + ((state.prefs.qrStyle || "classic") === s[0] ? " active" : "") +
+          '" data-act="qr-style" data-style="' + s[0] + '"><span class="qs-demo qs-' + s[0] + '"></span><span>' + s[1] + "</span></button>";
+      }).join("") + "</div></div>" +
+      '<div class="qr-group"><div class="small"><b>标签上显示</b></div>' +
       '<div class="qr-checks">' + boxes("label", state.prefs.qrLabel || []) + "</div></div>" +
       '<div class="qr-group"><div class="small"><b>二维码内容（扫码看到）</b> <span class="muted">编号始终包含，保证每台唯一</span></div>' +
       '<div class="qr-checks">' + boxes("content", state.prefs.qrContent || []) + "</div></div>" +
@@ -3039,6 +3070,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!d) return;
     openPrintPreview([d], "设备二维码");
     setTimeout(function () { try { window.print(); } catch (e) {} }, 200);
+  };
+  ACTION_HANDLERS["qr-style"] = function (el) {
+    var style = el.getAttribute("data-style") || "classic";
+    var r = commit(function (s) { s.prefs.qrStyle = style; });
+    if (r.ok) { refresh(); toast("已保存"); }
   };
   ACTION_HANDLERS["qr-toggle"] = function (el) {
     var kind = el.getAttribute("data-kind");
