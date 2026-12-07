@@ -1,5 +1,5 @@
 /* 设备登记管理系统 · 自检套件
- * 由 设备台账.html?selftest=1 加载。
+ * 由 index.html?selftest=1 加载。
  * 只使用 window.__ledger 暴露的接口与真实 DOM，不修改产品逻辑。
  */
 (function () {

@@ -27,11 +27,21 @@
 ## 快速开始
 
 1. 下载或克隆本仓库；
-2. 用 **Chrome / Edge** 打开 `设备台账.html`；
+2. 用 **Chrome / Edge** 打开 `index.html`；
 3. 初始密码：`admin`（登录后建议在「数据与设置 → 安全」里修改）；
 4. 进入「设备登记」录入第一台设备。
 
 无需安装，无需启动服务，双击 HTML 即可。
+
+### 在线访问（GitHub Pages）
+
+仓库 **Settings → Pages → Deploy from a branch → main / (root)**，保存后即可通过：
+
+```
+https://你的用户名.github.io/仓库名/
+```
+
+直接打开应用（根路径会自动加载 `index.html`）。在线版数据仍保存在各自浏览器中。
 
 ---
 
@@ -76,7 +86,7 @@ node tests/run-tests.mjs --browser=edge
 node tests/persist-test.mjs
 ```
 
-需要本机安装 Node.js、Chrome 和 Edge。测试直接打开 `设备台账.html?selftest=1`，结果从页面输出读取。
+需要本机安装 Node.js、Chrome 和 Edge。测试直接打开 `index.html?selftest=1`，结果从页面输出读取。
 
 ---
 
@@ -84,7 +94,7 @@ node tests/persist-test.mjs
 
 ```
 设备台账管理/
-├─ 设备台账.html            # 应用本体（单文件，含样式、脚本、二维码库）
+├─ index.html            # 应用本体（单文件，含样式、脚本、二维码库）
 ├─ README.md
 ├─ PRD.md                   # 产品需求文档
 ├─ 使用说明.md               # 面向使用者的操作说明
