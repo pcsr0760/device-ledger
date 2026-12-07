@@ -1790,7 +1790,9 @@
     ok(document.querySelector(".qr-preview .ql-small"), "默认应为小标签");
     eq(L.state.prefs.qrStyle, "small");
     document.querySelector('[data-act="qr-style"][data-style="large"]').click();
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
     ok(document.querySelector(".qr-preview .ql-large"), "应切换为大标签");
+    eq(L.state.prefs.qrStyle, "large");
     ok(document.querySelector(".qr-preview .ql-title").textContent.indexOf("固定资产卡片") >= 0);
     go("manage");
     rowByName("打印机").click();
@@ -1844,6 +1846,7 @@
     ok(input && input.value === "固定资产卡片");
     input.value = "IT 资产卡";
     input.dispatchEvent(new Event("change", { bubbles: true }));
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
     eq(L.state.prefs.qrTitle, "IT 资产卡");
     document.querySelector('[data-act="qr-style"][data-style="large"]').click();
     ok(document.querySelector(".qr-preview .ql-title").textContent.indexOf("IT 资产卡") >= 0);
@@ -1879,6 +1882,7 @@
     ok(input && input.value === "SB");
     input.value = "it";
     input.dispatchEvent(new Event("change", { bubbles: true }));
+    document.querySelector('[data-act="settings-save"][data-card="code"]').click();
     eq(L.state.prefs.codePrefix, "IT");
     var d = L.ops.addDevice({ name: "笔记本" }).device;
     ok(d.code.indexOf("IT") === 0, "新设备应使用新前缀");
@@ -1908,9 +1912,10 @@
     }
     ok(L.state.prefs.qrLabel.length <= 5);
     toggle(extras[0]); toggle(extras[1]); toggle(extras[2]);
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
     eq(L.state.prefs.qrLabel.length, 8);
     toggle(extras[3]);
-    eq(L.state.prefs.qrLabel.length, 8, "第 9 条不应被选中");
+    eq(document.querySelectorAll(".qr-check input:checked").length, 8, "第 9 条不应被选中");
     ok(document.querySelector("#toast-root").textContent.indexOf("最多选择 8 条") >= 0, "应提示上限");
   });
 
@@ -1925,8 +1930,10 @@
       el.checked = true;
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
     eq(L.state.prefs.qrLabel.length, 8);
     document.querySelector('[data-act="qr-style"][data-style="small"]').click();
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
     eq(L.state.prefs.qrLabel.length, 4, "小标签应只保留 4 条");
     ok(document.querySelector("#toast-root").textContent.indexOf("最多显示 4 条") >= 0);
     eq(document.querySelectorAll(".qr-preview .ql-line").length, 4);
@@ -2008,6 +2015,24 @@
     var sheet = document.querySelector(".qr-sheet");
     ok(sheet.scrollWidth <= sheet.clientWidth + 2, "预览不应横向溢出");
     document.querySelector('[data-modal-action="close"]').click();
+  });
+
+  T("P6-33", "设置每个大项有保存按钮且默认不自动保存", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机" });
+    go("settings");
+    var saves = document.querySelectorAll('[data-act="settings-save"]');
+    ok(saves.length >= 6, "每个大项都应有保存按钮，实际 " + saves.length);
+    var input = document.querySelector("[data-code-prefix]");
+    input.value = "IT";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    eq(L.state.prefs.codePrefix, "SB", "未点保存不应写入");
+    document.querySelector('[data-act="settings-save"][data-card="code"]').click();
+    eq(L.state.prefs.codePrefix, "IT", "点保存后应写入");
+    document.querySelector('[data-act="qr-style"][data-style="large"]').click();
+    eq(L.state.prefs.qrStyle, "small", "切换样式未保存时不应写入");
+    document.querySelector('[data-act="settings-save"][data-card="qr"]').click();
+    eq(L.state.prefs.qrStyle, "large", "保存后应写入");
   });
 
   /* ---------------- 输出 ---------------- */
