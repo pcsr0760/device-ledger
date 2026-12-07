@@ -4237,6 +4237,11 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     if (!storageOK) showStorageBanner("当前浏览器禁止本地存储，数据将无法保存。请更换浏览器或允许站点数据。");
     initLogin();
     fsBoot();
+    if (/(\?|&)demo=1(&|$)/.test(location.search) && /(\?|&)open=1(&|$)/.test(location.search)) {
+      setTimeout(function () {
+        if (state.devices.length) openDeviceDrawer(state.devices[0].id);
+      }, 60);
+    }
   }
 
   window.__ledger = {

@@ -121,6 +121,10 @@ node tests/persist-test.mjs
 | --- | --- |
 | ![设备管理](预览截图/manage.png) | ![设置](预览截图/settings.png) |
 
+设备详情（含二维码标签预览与打印入口）：
+
+![设备详情](预览截图/device-detail.png)
+
 手机端：
 
 | 首页 | 设备管理 |
