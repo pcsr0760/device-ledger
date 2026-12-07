@@ -161,6 +161,7 @@ a{color:inherit;text-decoration:none}
 .card-foot .btn{min-width:88px}
 .fields-scroll{max-height:460px;overflow-y:auto}
 .fields-scroll thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:inset 0 -1px 0 var(--line)}
+.fields-foot-wrap{padding-top:0}
 .qr-size-switch{display:flex;gap:8px;margin-bottom:8px}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -1565,7 +1566,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<span class="spacer"></span>' +
       '<button class="btn btn-primary btn-sm" data-act="field-add">＋ 新增登记项</button></div>' +
       '<div class="fields-scroll"><table class="table"><thead><tr><th class="num">顺序</th><th>名称</th><th>类型</th><th>必填</th><th>状态</th><th>操作</th></tr></thead>' +
-      "<tbody>" + rows + "</tbody></table></div>" + settingsFoot("fields") + "</div>" +
+      "<tbody>" + rows + "</tbody></table></div>" + '<div class="card-body fields-foot-wrap">' + settingsFoot("fields") + "</div></div>" +
       '<div class="card card-pad mt16 small muted">「停用」只是让登记项在表单里不再显示，已有数据会保留，随时可以启用；「删除」会把该登记项和所有设备上的对应数据一起删掉。</div>' +
       presetsHTML() +
       codeSettingsHTML() +
