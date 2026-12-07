@@ -2022,7 +2022,9 @@
     L.ops.addDevice({ name: "打印机" });
     go("settings");
     var saves = document.querySelectorAll('[data-act="settings-save"]');
-    ok(saves.length >= 6, "每个大项都应有保存按钮，实际 " + saves.length);
+    eq(saves.length, 5, "登记/预设/编码/标签/数据应有保存按钮，安全没有");
+    ok(!document.querySelector('[data-card="security"]'), "安全卡片不应有保存按钮");
+    ok(document.querySelector('[data-act="settings-save"][data-card="qr"]').closest(".card-foot"), "保存按钮应在卡片底部");
     var input = document.querySelector("[data-code-prefix]");
     input.value = "IT";
     input.dispatchEvent(new Event("change", { bubbles: true }));

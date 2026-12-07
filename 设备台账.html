@@ -157,6 +157,7 @@ a{color:inherit;text-decoration:none}
 .ql-date{margin-top:2px;font-size:9px;color:#6b7280;letter-spacing:.2px;text-align:center;line-height:1.2}
 .ql-small .ql-date{font-size:8.5px}
 .qr-preview-style{margin-bottom:10px;font-size:12.5px;color:var(--muted)}
+.card-foot{display:flex;justify-content:flex-end;margin-top:14px}
 .qr-size-switch{display:flex;gap:8px;margin-bottom:8px}
 .ql-small .ql-qr svg{width:84px;height:84px}
 .ql-small .ql-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -1526,7 +1527,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function effPrefs() { return (ui.route === "settings" && ui.setDraft) ? ui.setDraft : state.prefs; }
   function settingsSaveBtn(card) {
-    return '<button class="btn btn-sm" data-act="settings-save" data-card="' + card + '">保存</button>';
+    return '<button class="btn" data-act="settings-save" data-card="' + card + '">保存</button>';
+  }
+  function settingsFoot(card) {
+    return '<div class="card-foot">' + settingsSaveBtn(card) + "</div>";
   }
 
   function viewSettings() {
@@ -1555,10 +1559,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
     }).join("");
     return '<div class="card">' +
       '<div class="card-head"><div class="card-title">登记管理</div>' +
-      '<span class="spacer"></span>' + settingsSaveBtn("fields") +
+      '<span class="spacer"></span>' +
       '<button class="btn btn-primary btn-sm" data-act="field-add">＋ 新增登记项</button></div>' +
       '<table class="table"><thead><tr><th class="num">顺序</th><th>名称</th><th>类型</th><th>必填</th><th>状态</th><th>操作</th></tr></thead>' +
-      "<tbody>" + rows + "</tbody></table></div>" +
+      "<tbody>" + rows + "</tbody></table>" + settingsFoot("fields") + "</div>" +
       '<div class="card card-pad mt16 small muted">「停用」只是让登记项在表单里不再显示，已有数据会保留，随时可以启用；「删除」会把该登记项和所有设备上的对应数据一起删掉。</div>' +
       presetsHTML() +
       codeSettingsHTML() +
@@ -1687,8 +1691,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
           escapeHtml(f.label) + "</label>";
       }).join("");
     }
-    return '<div class="card mt16"><div class="card-head"><div class="card-title">二维码标签</div>' +
-      settingsSaveBtn("qr") + "</div>" +
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">二维码标签</div></div>' +
       '<div class="card-body"><div class="qr-group"><div class="small"><b>标签样式</b></div>' +
       '<div class="qr-styles">' + [["large", "大标签（资产卡）", "80 × 80 mm"], ["small", "小标签（贴纸）", "80 × 30 mm"]].map(function (s) {
         return '<button type="button" class="qr-style' + ((pr.qrStyle === "small" ? "small" : "large") === s[0] ? " active" : "") +
@@ -1703,20 +1706,18 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<div class="qr-group"><div class="small"><b>二维码内容</b> <span class="muted">固定为设备编码，扫码即可唯一识别</span></div></div>' +
       '<div class="small muted mt8">设备管理勾选设备后可批量打印标签；设备详情里可单独查看二维码。</div>' +
       '<div class="qr-preview"><div class="small"><b>标签预览</b></div>' +
-      '<div class="qr-preview-body">' + labelHTML(sampleDevice()) + "</div></div></div></div>";
+      '<div class="qr-preview-body">' + labelHTML(sampleDevice()) + "</div></div>" + settingsFoot("qr") + "</div></div>";
   }
 
   function codeSettingsHTML() {
     var pr = effPrefs();
-    return '<div class="card mt16"><div class="card-head"><div class="card-title">设备编码</div>' +
-      settingsSaveBtn("code") + "</div>" +
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">设备编码</div></div>' +
       '<div class="card-body"><div class="qr-title-row"><label class="small"><b>编码前缀</b></label>' +
       '<input class="input" data-code-prefix maxlength="8" value="' + escapeHtml(pr.codePrefix || "SB") + '">' +
-      '<span class="small muted">规则：前缀 + 日期（YYYYMMDD）+ 4 位随机数，保存时自动生成且不重复</span></div></div></div>';
+      '<span class="small muted">规则：前缀 + 日期（YYYYMMDD）+ 4 位随机数，保存时自动生成且不重复</span></div>' + settingsFoot("code") + "</div></div>";
   }
   function securityHTML() {
-    return '<div class="card mt16"><div class="card-head"><div class="card-title">安全</div>' +
-      settingsSaveBtn("security") + "</div>" +
+    return '<div class="card mt16"><div class="card-head"><div class="card-title">安全</div></div>' +
       '<div class="card-body"><div class="small muted">进入应用需要输入密码；密码仅保存在本机浏览器，用于防止误入，不构成加密保护。</div>' +
       '<div class="toolbar mt16"><button class="btn" data-act="pwd-change">修改密码</button>' +
       '<button class="btn btn-danger-ghost" data-act="pwd-reset">重置密码</button></div></div></div>';
@@ -1734,10 +1735,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
         '<button class="btn btn-sm" data-act="preset-edit" data-kind="' + escapeHtml(f.key) + '">管理</button></div>';
     }).join("");
     return '<div class="card mt16"><div class="card-head"><div class="card-title">预设管理</div>' +
-      '<span class="spacer"></span>' + settingsSaveBtn("presets") +
       '<button class="btn btn-primary btn-sm" data-act="preset-add">＋ 新增预设</button></div>' +
       '<div class="card-body">' + rows +
-      '<div class="small muted mt8">新建的预设组会同时成为一个登记项；预设只作为登记时的输入建议，也可以直接输入预设之外的新值。</div></div></div>';
+      '<div class="small muted mt8">新建的预设组会同时成为一个登记项；预设只作为登记时的输入建议，也可以直接输入预设之外的新值。</div>' + settingsFoot("presets") + "</div></div>";
   }
 
   function openAddPreset() {
@@ -3560,7 +3560,6 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   }
   function dataInfoHTML() {
     return '<div class="card mt16"><div class="card-head"><div class="card-title">数据</div>' +
-      settingsSaveBtn("data") +
       '<span class="pill">约 ' + fmtSize(storeSize()) + "</span></div>" +
       '<div class="card-body">' +
       '<div class="small">当前共 <b>' + state.devices.length + "</b> 台设备、<b>" + state.fields.length + "</b> 个登记项</div>" +
@@ -3570,7 +3569,7 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       '<span class="spacer"></span>' +
       '<button class="btn btn-danger-ghost" data-act="clear-all">清空全部数据</button></div>' +
       '<div class="small muted mt16">数据保存在此浏览器的本地存储中。清理浏览器数据、更换浏览器或电脑会导致数据丢失，请定期导出备份。</div>' +
-      "</div></div>";
+      settingsFoot("data") + "</div></div>";
   }
 
   function exportBackup() {
