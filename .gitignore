@@ -1,3 +1,10 @@
+# 本地数据文件（可能含真实设备数据），不提交
+data/
+data/*.json
+
+# 备份文件
+*备份-*.json
+
 # 系统文件
 Thumbs.db
 desktop.ini
@@ -16,6 +23,9 @@ desktop.ini
 *.temp
 ~$*
 *.bak
+
+# 依赖（本项目无需安装依赖）
+node_modules/
 
 # 日志
 *.log
