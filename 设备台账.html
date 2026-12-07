@@ -591,6 +591,13 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
   function ipList(v) {
     return String(v == null ? "" : v).split(/[\s,，;；]+/).map(trimmed).filter(Boolean);
   }
+  function isValidIP(s) {
+    var p = String(s).split(".");
+    if (p.length !== 4) return false;
+    return p.every(function (x) {
+      return /^\d{1,3}$/.test(x) && Number(x) <= 255;
+    });
+  }
   function norm(v) { return trimmed(v).toLowerCase(); }
 
   function isRealDate(s) {
@@ -616,6 +623,10 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       if (!v) continue;
       if (v.length > maxLenOf(f)) { errors[f.key] = f.label + "最多 " + maxLenOf(f) + " 个字"; continue; }
       if (f.type === "number" && !/^-?\d+(\.\d+)?$/.test(v)) { errors[f.key] = "请填写数字"; continue; }
+      if (f.key === "ip") {
+        var bad = ipList(v).filter(function (x) { return !isValidIP(x); });
+        if (bad.length) { errors[f.key] = "IP 地址格式不正确：" + bad[0]; continue; }
+      }
       if (f.type === "date" && !isRealDate(v)) { errors[f.key] = "请填写正确的日期，如 2026-12-05"; continue; }
       if (f.type === "select") {
         var opts = (f.options || []).map(trimmed);
@@ -2353,6 +2364,39 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       "</div></div>";
   }
 
+  function findIpConflicts(rows) {
+    var msgs = [];
+    var seen = {};
+    rows.forEach(function (r, i) {
+      var div = trimmed(r.division);
+      ipList(r.ip).forEach(function (ip) {
+        var key = div + "|" + ip;
+        if (seen[key] !== undefined) {
+          msgs.push("分部「" + (div || "未分类") + "」中，第 " + (seen[key] + 1) + " 台与第 " + (i + 1) + " 台填了相同 IP " + ip);
+        } else {
+          seen[key] = i;
+        }
+        state.devices.forEach(function (d) {
+          if (trimmed((d.values || {}).division) !== div) return;
+          if (ipList((d.values || {}).ip).indexOf(ip) >= 0) {
+            msgs.push("分部「" + (div || "未分类") + "」中，IP " + ip + " 已被「" + (trimmed(d.values.name) || "未命名") + "」使用");
+          }
+        });
+      });
+    });
+    return uniq(msgs);
+  }
+
+  function finishSaveRows(rows) {
+    var r = opAddDevices(rows);
+    if (!r.ok) { toast(r.error || "保存失败", "err"); return r; }
+    resetRegisterForm();
+    ui.pendingFocus = "name";
+    render();
+    toast(rows.length > 1 ? "已保存 " + rows.length + " 台设备" : "已保存");
+    return { ok: true };
+  }
+
   function saveRegister() {
     var fields = enabledFields();
     var rows = [clone(ui.form.values || {})];
@@ -2364,29 +2408,45 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:84px}
       rows.push(vals);
     });
     var firstErr = null, errCount = 0;
-    rows.forEach(function (vals) {
+    rows.forEach(function (vals, idx) {
       var res = validateDevice(vals, fields);
       if (!res.ok) {
         errCount += Object.keys(res.errors).length;
-        if (!firstErr) firstErr = { errors: res.errors };
+        if (!firstErr) firstErr = { index: idx, errors: res.errors };
       }
     });
     if (errCount) {
-      ui.form.errors = firstErr.errors;
-      updateRegisterForm();
       var firstKey = Object.keys(firstErr.errors)[0];
-      var el = document.querySelector('[data-field="' + firstKey + '"]');
+      var hasExtra = document.querySelectorAll("[data-extra-row]").length > 0;
+      var el = null;
+      if (firstErr.index > 0) {
+        var row = document.querySelectorAll("[data-extra-row]")[firstErr.index - 1];
+        el = row ? row.querySelector('[data-x="' + firstKey + '"]') : null;
+        if (el) el.classList.add("invalid");
+      } else if (hasExtra) {
+        el = document.querySelector('[data-field="' + firstKey + '"]');
+        if (el) el.classList.add("invalid");
+      } else {
+        ui.form.errors = firstErr.errors;
+        updateRegisterForm();
+        el = document.querySelector('[data-field="' + firstKey + '"]');
+      }
       if (el) el.focus();
       toast("有 " + errCount + " 处需要修改", "err");
       return { ok: false };
     }
-    var r = opAddDevices(rows);
-    if (!r.ok) { toast(r.error || "保存失败", "err"); return r; }
-    resetRegisterForm();
-    ui.pendingFocus = "name";
-    render();
-    toast(rows.length > 1 ? "已保存 " + rows.length + " 台设备" : "已保存");
-    return { ok: true };
+    var conflicts = findIpConflicts(rows);
+    if (conflicts.length) {
+      confirmDialog({
+        title: "IP 地址重复",
+        bodyHTML: "<p>发现同一分部内重复的 IP 地址：</p><p>" + conflicts.map(escapeHtml).join("<br>") +
+          "</p><p>仍要保存吗？</p>",
+        okText: "仍要保存",
+        onOk: function () { finishSaveRows(rows); }
+      });
+      return { ok: false, pending: true };
+    }
+    return finishSaveRows(rows);
   }
 
   function cancelRegister() {

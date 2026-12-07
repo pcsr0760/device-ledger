@@ -392,7 +392,9 @@
     ok(!warn.hidden, "应显示重复提示");
     ok(warn.textContent.indexOf("老设备") >= 0, "提示里应包含已有设备名");
     clickAct("register-save");
-    eq(L.state.devices.length, 2, "重复 IP 不应阻止保存");
+    ok(document.querySelector(".modal-mask"), "重复 IP 应弹出确认");
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.devices.length, 2, "确认后应保存");
   });
 
   T("P2-08", "自定义项显示在扩展信息分组", function () {
@@ -1599,9 +1601,9 @@
     clickAct("add-extra-row");
     var row = document.querySelector("[data-extra-row]");
     row.querySelector('[data-x="name"]').value = "笔记本";
-    row.querySelector('[data-x="ip"]').value = "10.0.0.5\n10.0.0.6";
+    row.querySelector('[data-x="ip"]').value = "10.0.0.5, 10.0.0.6";
     clickAct("register-save");
-    eq(L.state.devices.length, 2);
+    eq(L.state.devices.length, 2, "应保存两台设备");
     var u = L.state.users.filter(function (x) { return x.name === "张三"; })[0];
     ok(!!u, "应创建使用人档案");
     eq(L.state.devices[0].userId, u.id);
@@ -1653,6 +1655,37 @@
     var rows = document.querySelectorAll("[data-extra-row]");
     eq(rows.length, 2);
     ok(rows[1].textContent.indexOf("设备型号") >= 0, "新增登记项应出现在后续设备行");
+  });
+
+  T("P2-21", "IP 地址格式校验", function () {
+    reset();
+    go("register");
+    setField("name", "打印机");
+    setField("ip", "999.1.1.1");
+    clickAct("register-save");
+    eq(L.state.devices.length, 0);
+    var err = document.querySelector('[data-err-for="ip"]');
+    ok(err && err.textContent.indexOf("格式") >= 0, "应提示格式不正确");
+    setField("ip", "10.0.0.1, 300.1.1.1");
+    clickAct("register-save");
+    eq(L.state.devices.length, 0, "多个 IP 中有一个非法也应拦下");
+  });
+
+  T("P2-22", "同分部重复 IP 需确认", function () {
+    reset();
+    L.ops.addDevice({ name: "打印机", division: "总部", ip: "10.0.0.1" });
+    go("register");
+    setField("name", "笔记本");
+    setField("division", "总部");
+    setField("ip", "10.0.0.1");
+    clickAct("register-save");
+    ok(document.querySelector(".modal-mask"), "应弹出重复确认");
+    ok(document.querySelector(".modal-body").textContent.indexOf("10.0.0.1") >= 0);
+    document.querySelector('[data-modal-action="cancel"]').click();
+    eq(L.state.devices.length, 1, "取消不应保存");
+    clickAct("register-save");
+    document.querySelector('[data-modal-action="ok"]').click();
+    eq(L.state.devices.length, 2, "确认后应保存");
   });
 
   /* ---------------- 输出 ---------------- */
